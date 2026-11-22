@@ -191,7 +191,8 @@ function extractPriceFromMarkup(html: string): string | null {
     /"formatted_current_price":\s*"\$([\d.,]+)/,
     // Common embedded-state keys
     /"(?:salePrice|currentPrice|finalPrice|sellingPrice|displayPrice)"\s*:\s*\{?[^}]{0,80}?"?(?:value|amount|price)?"?\s*:?\s*"?\$?(\d+(?:\.\d{1,2})?)"?/,
-    /"price"\s*:\s*"?\$?(\d+(?:\.\d{1,2})?)"?/,
+    // Require a decimal so Shopify-style integer cents ("price":9800) aren't read as dollars
+    /"price"\s*:\s*"?\$?(\d+\.\d{2})"?/,
     // Generic "price" classes with a dollar amount
     /class=["'][^"']*\bprice\b[^"']*["'][^>]*>\s*(?:<[^>]+>\s*)*\$\s?([\d,]+(?:\.\d{2})?)/i,
   ];
