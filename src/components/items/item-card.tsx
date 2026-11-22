@@ -1,13 +1,43 @@
 "use client";
 
 import { useState } from "react";
-import { ExternalLink, MapPin, GiftIcon, Loader2 } from "lucide-react";
+import { ExternalLink, MapPin, GiftIcon, Loader2, ShoppingBag } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { PRIORITY_LABELS, PRIORITY_COLORS } from "@/lib/constants";
 import { PurchaseButton } from "@/components/items/purchase-button";
 import { PurchaseBadge } from "@/components/items/purchase-badge";
 import { markReceived } from "@/actions/items";
 import type { RegistryItem, Purchase, Profile } from "@/lib/types";
+
+const STORE_NAMES: Record<string, string> = {
+  amazon: "Amazon",
+  target: "Target",
+  walmart: "Walmart",
+  bestbuy: "Best Buy",
+  rei: "REI",
+  scheels: "Scheels",
+  costco: "Costco",
+  homedepot: "Home Depot",
+  lowes: "Lowe's",
+  kohls: "Kohl's",
+  nordstrom: "Nordstrom",
+  etsy: "Etsy",
+  wayfair: "Wayfair",
+  dickssportinggoods: "Dick's",
+  macys: "Macy's",
+};
+
+// "https://www.scheels.com/p/..." -> "Scheels"
+function storeName(url: string): string | null {
+  try {
+    const host = new URL(url).hostname.replace(/^(www|m|smile)\./, "");
+    const base = host.split(".")[0];
+    if (STORE_NAMES[base]) return STORE_NAMES[base];
+    return base ? base.charAt(0).toUpperCase() + base.slice(1) : null;
+  } catch {
+    return null;
+  }
+}
 
 interface ItemCardProps {
   item: RegistryItem;
@@ -67,11 +97,27 @@ export function ItemCard({
       tabIndex={onTap ? 0 : undefined}
     >
       {item.image_url && (
-        <img
-          src={item.image_url}
-          alt={item.name}
-          className="h-40 w-full object-cover"
-        />
+        item.url && !isOwner ? (
+          <a
+            href={item.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => e.stopPropagation()}
+            aria-label={`View ${item.name} online`}
+          >
+            <img
+              src={item.image_url}
+              alt={item.name}
+              className="h-40 w-full object-cover"
+            />
+          </a>
+        ) : (
+          <img
+            src={item.image_url}
+            alt={item.name}
+            className="h-40 w-full object-cover"
+          />
+        )
       )}
       <div className="p-4">
         <div className="flex items-start justify-between gap-2">
@@ -127,6 +173,29 @@ export function ItemCard({
           </p>
         )}
 
+        {/* Quick link to the store's product page */}
+        {item.url && (
+          <div className="mt-3" onClick={(e) => e.stopPropagation()}>
+            <a
+              href={item.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`flex w-full items-center justify-center gap-1.5 rounded-md py-2.5 text-sm font-medium transition-colors ${
+                !isOwner
+                  ? "bg-primary text-primary-foreground hover:bg-primary/90"
+                  : "border text-primary hover:bg-muted"
+              }`}
+            >
+              {!isOwner ? <ShoppingBag className="h-4 w-4" /> : <ExternalLink className="h-4 w-4" />}
+              {(() => {
+                const store = storeName(item.url);
+                if (!isOwner) return store ? `Buy at ${store}` : "Buy online";
+                return store ? `View at ${store}` : "View product";
+              })()}
+            </a>
+          </div>
+        )}
+
         {/* Purchase info — only visible to subscribers, NEVER to owner */}
         {!isOwner && isSubscriber && (
           <>
@@ -147,22 +216,6 @@ export function ItemCard({
               </p>
             )}
           </>
-        )}
-
-        {item.url && (
-          <div className="mt-3" onClick={(e) => e.stopPropagation()}>
-            <a
-              href={item.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={`inline-flex items-center gap-1 text-xs hover:underline ${
-                !isOwner ? "rounded-md bg-primary/10 px-2.5 py-1.5 font-medium text-primary" : "text-primary"
-              }`}
-            >
-              <ExternalLink className="h-3 w-3" />
-              {!isOwner ? "Buy this item" : "View product"}
-            </a>
-          </div>
         )}
 
         {/* Mark as received — only visible to owner */}
