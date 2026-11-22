@@ -66,7 +66,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       title: cleanTitle(decodeEntities(ogTitle || "")).slice(0, 200),
-      description: decodeEntities(ogDescription || "").slice(0, 900),
+      description: stripTags(decodeEntities(ogDescription || "")).slice(0, 900),
       image: imageUrl,
       price: parsePrice(ogPrice),
       category,
@@ -126,6 +126,10 @@ async function fetchPageHtml(url: string): Promise<string | null> {
   } catch {
     return null;
   }
+}
+
+function stripTags(s: string): string {
+  return s.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 }
 
 function decodeEntities(s: string): string {
@@ -362,9 +366,13 @@ function detectCategory(html: string, url: string): string | null {
   const shoePatterns = /\b(shoe\s*size|us\s*\d+\.?\d*|eu\s*\d+|uk\s*\d+)\b/i;
   if (shoePatterns.test(html)) return "shoes";
 
-  // Check for clothing size labels
-  const clothingSizePattern = /\b(XXS|XS|S|M|L|XL|XXL|2XL|3XL|Small|Medium|Large|X-Large)\b/;
-  if (clothingSizePattern.test(html)) return "clothing";
+  // Clothing: require several distinct size labels in option-like markup
+  // (a lone "S" or "M" somewhere on the page is too weak — it tagged tumblers).
+  const optionSizes = new Set<string>();
+  const optionRe = /(?:value=["']|data-[\w-]*size[\w-]*=["']|>\s*)(XXS|XS|S|M|L|XL|XXL|2XL|3XL|Small|Medium|Large|X-Large)(?:["']|\s*<)/gi;
+  let om: RegExpExecArray | null;
+  while ((om = optionRe.exec(html)) !== null) optionSizes.add(om[1].toUpperCase());
+  if (optionSizes.size >= 3) return "clothing";
 
   return null;
 }
