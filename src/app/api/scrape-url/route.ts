@@ -24,9 +24,13 @@ export async function POST(request: Request) {
     const ogImage = extractMeta(html, 'property="og:image"') ||
       extractMeta(html, "property='og:image'") ||
       extractMeta(html, 'name="og:image"') ||
-      ld.image;
+      ld.image ||
+      extractMeta(html, 'name="twitter:image"') ||
+      extractMeta(html, 'itemprop="image"') ||
+      extractAmazonImage(html);
 
-    const ogTitle = extractMeta(html, 'property="og:title"') ||
+    const ogTitle = extractElementText(html, "productTitle") ||
+      extractMeta(html, 'property="og:title"') ||
       extractMeta(html, "property='og:title'") ||
       extractMeta(html, 'name="og:title"') ||
       ld.name ||
@@ -43,7 +47,9 @@ export async function POST(request: Request) {
 
     const ogPrice = extractMeta(html, 'property="product:price:amount"') ||
       extractMeta(html, 'property="og:price:amount"') ||
-      ld.price;
+      extractMeta(html, 'itemprop="price"') ||
+      ld.price ||
+      extractPriceFromMarkup(html);
 
     // Make relative image URLs absolute
     let imageUrl = ogImage || "";
@@ -59,10 +65,10 @@ export async function POST(request: Request) {
     const availableSizes = extractSizes(html, category);
 
     return NextResponse.json({
-      title: decodeEntities(ogTitle || "").slice(0, 200),
+      title: cleanTitle(decodeEntities(ogTitle || "")).slice(0, 200),
       description: decodeEntities(ogDescription || "").slice(0, 900),
       image: imageUrl,
-      price: ogPrice ? parseFloat(ogPrice) : null,
+      price: parsePrice(ogPrice),
       category,
       availableSizes,
     });
@@ -136,23 +142,78 @@ function decodeEntities(s: string): string {
 }
 
 function extractMeta(html: string, attr: string): string | null {
-  // Match both content="..." and content='...' formats, and handle attr before or after content
-  const pattern1 = new RegExp(
-    `<meta[^>]*${attr.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[^>]*content=["']([^"']*)["'][^>]*/?>`,
-    "i"
-  );
-  const pattern2 = new RegExp(
-    `<meta[^>]*content=["']([^"']*)["'][^>]*${attr.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[^>]*/?>`,
-    "i"
-  );
-
-  const match1 = html.match(pattern1);
-  if (match1) return match1[1];
-
-  const match2 = html.match(pattern2);
-  if (match2) return match2[1];
-
+  // Find each <meta> tag containing the attribute, then read its content value
+  // using whichever quote character opened it (so "Men's" isn't cut at the ').
+  const attrRe = new RegExp(attr.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+  const tagRe = /<meta\b[^>]*>/gi;
+  let m: RegExpExecArray | null;
+  while ((m = tagRe.exec(html)) !== null) {
+    const tag = m[0];
+    if (!attrRe.test(tag)) continue;
+    const c = tag.match(/\bcontent\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
+    if (c) return c[1] ?? c[2] ?? null;
+  }
   return null;
+}
+
+// Text content of an element by id, e.g. Amazon's <span id="productTitle">.
+function extractElementText(html: string, id: string): string | null {
+  const m = html.match(new RegExp(`id=["']${id}["'][^>]*>([\\s\\S]*?)</`, "i"));
+  if (!m) return null;
+  const text = m[1].replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+  return text || null;
+}
+
+// Amazon has no og:image; the main photo is on #landingImage.
+function extractAmazonImage(html: string): string | null {
+  const hires = html.match(/data-old-hires=["'](https:[^"']+)["']/i);
+  if (hires) return hires[1];
+  const json = html.match(/"hiRes":"(https:[^"]+)"/);
+  if (json) return json[1];
+  const landing = html.match(/id=["']landingImage["'][^>]*\bsrc=["'](https:[^"']+)["']/i) ||
+    html.match(/\bsrc=["'](https:[^"']+)["'][^>]*id=["']landingImage["']/i);
+  if (landing) return landing[1];
+  const dyn = html.match(/data-a-dynamic-image=["']\{&quot;(https:[^&]+)&quot;/i) ||
+    html.match(/data-a-dynamic-image=["']\{"(https:[^"]+)"/i);
+  return dyn ? dyn[1] : null;
+}
+
+// Last-resort price detection from retailer markup and embedded JSON.
+function extractPriceFromMarkup(html: string): string | null {
+  const patterns: RegExp[] = [
+    // Amazon
+    /name=["']items\[0\.base\]\[customerVisiblePrice\]\[amount\]["'][^>]*value=["']([\d.,]+)["']/i,
+    /id=["']corePrice(?:Display_desktop)?_feature_div["'][\s\S]{0,2000}?class=["']a-offscreen["']>\s*\$?([\d.,]+)/i,
+    /id=["']apex_desktop["'][\s\S]{0,2000}?class=["']a-offscreen["']>\s*\$?([\d.,]+)/i,
+    /"priceAmount":\s*([\d.]+)/,
+    // Target
+    /"current_retail":\s*([\d.]+)/,
+    /"formatted_current_price":\s*"\$([\d.,]+)/,
+    // Common embedded-state keys
+    /"(?:salePrice|currentPrice|finalPrice|sellingPrice|displayPrice)"\s*:\s*\{?[^}]{0,80}?"?(?:value|amount|price)?"?\s*:?\s*"?\$?(\d+(?:\.\d{1,2})?)"?/,
+    /"price"\s*:\s*"?\$?(\d+(?:\.\d{1,2})?)"?/,
+    // Generic "price" classes with a dollar amount
+    /class=["'][^"']*\bprice\b[^"']*["'][^>]*>\s*(?:<[^>]+>\s*)*\$\s?([\d,]+(?:\.\d{2})?)/i,
+  ];
+  for (const re of patterns) {
+    const m = html.match(re);
+    if (m && parsePrice(m[1]) !== null) return m[1];
+  }
+  return null;
+}
+
+function parsePrice(raw: string | null | undefined): number | null {
+  if (!raw) return null;
+  const n = parseFloat(String(raw).replace(/[^\d.]/g, ""));
+  return Number.isFinite(n) && n > 0 && n < 1_000_000 ? n : null;
+}
+
+// "Amazon.com: Product Name : Electronics" -> "Product Name"
+function cleanTitle(title: string): string {
+  return title
+    .replace(/^Amazon\.com\s*:\s*/i, "")
+    .replace(/\s+:\s+[^:]+$/, (m) => (title.startsWith("Amazon.com") ? "" : m))
+    .trim();
 }
 
 function pickLongest(candidates: (string | null | undefined)[]): string | null {
@@ -189,7 +250,11 @@ function extractProductJsonLd(html: string): LdFields {
     try {
       parsed = JSON.parse(raw);
     } catch {
-      continue;
+      try {
+        parsed = JSON.parse(raw.replace(/[\u0000-\u001f]+/g, " "));
+      } catch {
+        continue;
+      }
     }
     const product = findProductNode(parsed);
     if (product) return readProductFields(product);
@@ -210,14 +275,15 @@ function findProductNode(node: unknown): Record<string, unknown> | null {
   const obj = node as Record<string, unknown>;
   const type = obj["@type"];
   const typeMatches = Array.isArray(type)
-    ? type.some((t) => typeof t === "string" && t.toLowerCase() === "product")
-    : typeof type === "string" && type.toLowerCase() === "product";
+    ? type.some((t) => typeof t === "string" && /^product(group)?$/i.test(t))
+    : typeof type === "string" && /^product(group)?$/i.test(type);
   if (typeMatches) return obj;
-  // schema.org @graph wrapper
-  const graph = obj["@graph"];
-  if (graph) {
-    const found = findProductNode(graph);
-    if (found) return found;
+  // @graph wrappers, mainEntity, etc. — search nested objects
+  for (const value of Object.values(obj)) {
+    if (value && typeof value === "object") {
+      const found = findProductNode(value);
+      if (found) return found;
+    }
   }
   return null;
 }
@@ -238,11 +304,23 @@ function readProductFields(product: Record<string, unknown>): LdFields {
   // price: offers can be Offer, AggregateOffer, or array of either
   let price: string | null = null;
   const offers = product.offers;
-  const offerList = Array.isArray(offers) ? offers : offers ? [offers] : [];
+  const offerList: unknown[] = Array.isArray(offers) ? offers : offers ? [offers] : [];
+  // ProductGroup: offers live on the variants
+  if (Array.isArray(product.hasVariant)) {
+    for (const v of product.hasVariant) {
+      if (v && typeof v === "object") {
+        const vo = (v as Record<string, unknown>).offers;
+        if (Array.isArray(vo)) offerList.push(...vo);
+        else if (vo) offerList.push(vo);
+      }
+    }
+  }
   for (const offer of offerList) {
     if (!offer || typeof offer !== "object") continue;
     const o = offer as Record<string, unknown>;
-    const candidate = o.price ?? o.lowPrice;
+    const spec = Array.isArray(o.priceSpecification) ? o.priceSpecification[0] : o.priceSpecification;
+    const specPrice = spec && typeof spec === "object" ? (spec as Record<string, unknown>).price : undefined;
+    const candidate = o.price ?? o.lowPrice ?? specPrice;
     if (typeof candidate === "string" || typeof candidate === "number") {
       price = String(candidate);
       break;
