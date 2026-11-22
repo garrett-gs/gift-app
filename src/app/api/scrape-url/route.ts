@@ -61,7 +61,7 @@ export async function POST(request: Request) {
     }
 
     // Detect if product has sizes
-    const category = detectCategory(html, url);
+    const category = detectCategory(html, url, ogTitle || "");
     const availableSizes = extractSizes(html, category);
 
     return NextResponse.json({
@@ -335,7 +335,7 @@ function readProductFields(product: Record<string, unknown>): LdFields {
   return { name, description, image, price };
 }
 
-function detectCategory(html: string, url: string): string | null {
+function detectCategory(html: string, url: string, title = ""): string | null {
   const lower = html.toLowerCase();
   const urlLower = url.toLowerCase();
 
@@ -348,6 +348,11 @@ function detectCategory(html: string, url: string): string | null {
     "/jackets", "/tops", "/bottoms", "/sweaters", "/hoodies",
   ];
   if (clothingKeywords.some((k) => urlLower.includes(k))) return "clothing";
+
+  // Product name keywords
+  const t = title.toLowerCase();
+  if (/\b(shoes?|sneakers?|boots?|sandals?|cleats?|slippers?|loafers?|trainers?)\b/.test(t)) return "shoes";
+  if (/\b(jacket|coat|parka|vest|shirt|t-shirt|tee|hoodie|sweatshirt|sweater|pullover|fleece|pants|jeans|joggers|shorts|leggings|dress|skirt|bibs?|base ?layer|polo|flannel)\b/.test(t)) return "clothing";
 
   // Check page content for size selectors
   const sizePatterns = [
