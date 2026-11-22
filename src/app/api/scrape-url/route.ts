@@ -5,7 +5,7 @@ export const maxDuration = 60;
 
 export async function POST(request: Request) {
   try {
-    const { url } = await request.json();
+    const { url, debugFind } = await request.json();
 
     if (!url || typeof url !== "string") {
       return NextResponse.json({ error: "URL is required" }, { status: 400 });
@@ -14,6 +14,17 @@ export async function POST(request: Request) {
     const html = await fetchPageHtml(url);
     if (!html) {
       return NextResponse.json({ error: "Could not fetch URL" }, { status: 400 });
+    }
+
+    // TEMP debug: return snippets around a string to inspect retailer markup
+    if (typeof debugFind === "string" && debugFind) {
+      const out: string[] = [];
+      let i = html.indexOf(debugFind);
+      while (i !== -1 && out.length < 12) {
+        out.push(html.slice(Math.max(0, i - 300), i + 100));
+        i = html.indexOf(debugFind, i + 1);
+      }
+      return NextResponse.json({ snippets: out, length: html.length });
     }
 
     // JSON-LD Product blocks often carry price (and richer name/image/description)
