@@ -7,6 +7,10 @@ export const itemSchema = z.object({
     (val) => (val === "" || val === null || val === undefined ? undefined : Number(val)),
     z.number().min(0, "Price must be positive").optional()
   ),
+  regularPrice: z.preprocess(
+    (val) => (val === "" || val === null || val === undefined ? undefined : Number(val)),
+    z.number().min(0, "Regular price must be positive").optional()
+  ),
   currency: z.string().default("USD"),
   url: z.string().url("Please enter a valid URL").optional().or(z.literal("")),
   priority: z.preprocess(

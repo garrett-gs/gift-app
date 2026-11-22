@@ -29,6 +29,11 @@ async function geocodeAddress(
   return null;
 }
 
+// Only keep a regular price when it's actually higher than the price paid.
+function saleRegularPrice(price?: number, regular?: number): number | null {
+  return price != null && regular != null && regular > price ? regular : null;
+}
+
 export async function addItem(
   registryId: string,
   formData: FormData
@@ -37,6 +42,7 @@ export async function addItem(
     name: formData.get("name"),
     description: formData.get("description") || undefined,
     price: formData.get("price") || undefined,
+    regularPrice: formData.get("regularPrice") || undefined,
     currency: formData.get("currency") || "USD",
     url: formData.get("url") || undefined,
     priority: formData.get("priority") || 3,
@@ -93,6 +99,7 @@ export async function addItem(
     name: parsed.data.name,
     description: parsed.data.description || null,
     price: parsed.data.price ?? null,
+    regular_price: saleRegularPrice(parsed.data.price, parsed.data.regularPrice),
     currency: parsed.data.currency,
     url: parsed.data.url || null,
     image_url: imageUrl,
@@ -126,6 +133,7 @@ export async function updateItem(
     name: formData.get("name"),
     description: formData.get("description") || undefined,
     price: formData.get("price") || undefined,
+    regularPrice: formData.get("regularPrice") || undefined,
     currency: formData.get("currency") || "USD",
     url: formData.get("url") || undefined,
     priority: formData.get("priority") || 3,
@@ -170,6 +178,7 @@ export async function updateItem(
       name: parsed.data.name,
       description: parsed.data.description || null,
       price: parsed.data.price ?? null,
+    regular_price: saleRegularPrice(parsed.data.price, parsed.data.regularPrice),
       currency: parsed.data.currency,
       url: parsed.data.url || null,
       image_url: imageUrl,

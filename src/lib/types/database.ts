@@ -105,6 +105,7 @@ export interface Database {
           name: string;
           description: string | null;
           price: number | null;
+          regular_price: number | null;
           currency: string;
           url: string | null;
           image_url: string | null;
@@ -127,6 +128,7 @@ export interface Database {
           name: string;
           description?: string | null;
           price?: number | null;
+          regular_price?: number | null;
           currency?: string;
           url?: string | null;
           image_url?: string | null;
@@ -147,6 +149,7 @@ export interface Database {
           name?: string;
           description?: string | null;
           price?: number | null;
+          regular_price?: number | null;
           currency?: string;
           url?: string | null;
           image_url?: string | null;

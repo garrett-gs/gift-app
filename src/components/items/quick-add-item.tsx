@@ -34,6 +34,7 @@ export function QuickAddItem({
 }: QuickAddItemProps) {
   const [name, setName] = useState(sharedTitle);
   const [price, setPrice] = useState("");
+  const [regularPrice, setRegularPrice] = useState("");
   const [url, setUrl] = useState(sharedUrl);
   const [imageUrl, setImageUrl] = useState("");
   const [registryId, setRegistryId] = useState(registries[0]?.id || "");
@@ -66,6 +67,7 @@ export function QuickAddItem({
         // Always overwrite with scraped data — this is the source of truth
         if (data.title) { setName(data.title); gotSomething = true; }
         if (data.price) { setPrice(String(data.price)); gotSomething = true; }
+        setRegularPrice(data.regularPrice ? String(data.regularPrice) : "");
         if (data.image) { setImageUrl(data.image); gotSomething = true; }
       }
     } catch {
@@ -92,6 +94,7 @@ export function QuickAddItem({
     const formData = new FormData();
     formData.set("name", name);
     formData.set("price", price);
+    formData.set("regularPrice", regularPrice);
     formData.set("url", url);
     formData.set("imageUrl", imageUrl);
     formData.set("priority", "3");
@@ -203,16 +206,29 @@ export function QuickAddItem({
       </div>
 
       {/* Price */}
-      <div className="space-y-1">
-        <Label>Price (optional)</Label>
-        <Input
-          type="number"
-          step="0.01"
-          min="0"
-          value={price}
-          onChange={(e) => setPrice(e.target.value)}
-          placeholder="0.00"
-        />
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-1">
+          <Label>Price (optional)</Label>
+          <Input
+            type="number"
+            step="0.01"
+            min="0"
+            value={price}
+            onChange={(e) => setPrice(e.target.value)}
+            placeholder="0.00"
+          />
+        </div>
+        <div className="space-y-1">
+          <Label>Regular price</Label>
+          <Input
+            type="number"
+            step="0.01"
+            min="0"
+            value={regularPrice}
+            onChange={(e) => setRegularPrice(e.target.value)}
+            placeholder="If on sale"
+          />
+        </div>
       </div>
 
       {/* URL */}

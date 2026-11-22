@@ -49,6 +49,9 @@ export function ItemForm({ item, action, submitLabel, onSuccess }: ItemFormProps
   const [name, setName] = useState(item?.name || "");
   const [description, setDescription] = useState(item?.description || "");
   const [price, setPrice] = useState(item?.price != null ? String(item.price) : "");
+  const [regularPrice, setRegularPrice] = useState(
+    item?.regular_price != null ? String(item.regular_price) : ""
+  );
   const [url, setUrl] = useState(item?.url || "");
 
   const router = useRouter();
@@ -93,6 +96,9 @@ export function ItemForm({ item, action, submitLabel, onSuccess }: ItemFormProps
           setShowDetails(true);
         }
         if (data.price) { setPrice((prev: string) => (force || !prev) ? String(data.price) : prev); gotSomething = true; }
+        if (data.regularPrice) {
+          setRegularPrice((prev: string) => (force || !prev) ? String(data.regularPrice) : prev);
+        }
         if (data.category) {
           setCategory(data.category);
           setShowDetails(true);
@@ -183,19 +189,35 @@ export function ItemForm({ item, action, submitLabel, onSuccess }: ItemFormProps
       </div>
 
       {/* Price - always visible since it's important */}
-      <div className="space-y-1">
-        <Label htmlFor="price">Price (optional)</Label>
-        <Input
-          id="price"
-          name="price"
-          type="number"
-          step="0.01"
-          min="0"
-          placeholder="0.00"
-          value={price}
-          onChange={(e) => setPrice(e.target.value)}
-          autoComplete="off"
-        />
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-1">
+          <Label htmlFor="price">Price (optional)</Label>
+          <Input
+            id="price"
+            name="price"
+            type="number"
+            step="0.01"
+            min="0"
+            placeholder="0.00"
+            value={price}
+            onChange={(e) => setPrice(e.target.value)}
+            autoComplete="off"
+          />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="regularPrice">Regular price</Label>
+          <Input
+            id="regularPrice"
+            name="regularPrice"
+            type="number"
+            step="0.01"
+            min="0"
+            placeholder="If on sale"
+            value={regularPrice}
+            onChange={(e) => setRegularPrice(e.target.value)}
+            autoComplete="off"
+          />
+        </div>
       </div>
 
       {/* Link - always visible, auto-fetches product info */}

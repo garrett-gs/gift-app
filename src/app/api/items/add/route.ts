@@ -8,6 +8,9 @@ import type { Database } from "@/lib/types/database";
 // `{ url, registryId? }`. When registryId is omitted the item lands in
 // the user's most-recently-created owned registry.
 
+// The scrape step can take up to ~50s through Firecrawl.
+export const maxDuration = 60;
+
 export async function POST(request: Request) {
   const auth = request.headers.get("authorization") || request.headers.get("Authorization") || "";
   const token = auth.startsWith("Bearer ") ? auth.slice("Bearer ".length).trim() : "";
@@ -81,13 +84,15 @@ export async function POST(request: Request) {
     description?: string | null;
     image?: string | null;
     price?: number | null;
+    regularPrice?: number | null;
   } = {};
   try {
     const scrapeRes = await fetch(`${origin}/api/scrape-url`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ url }),
-      signal: AbortSignal.timeout(12_000),
+      // Firecrawl can take 10–30s on protected retailer pages
+      signal: AbortSignal.timeout(50_000),
     });
     if (scrapeRes.ok) {
       scraped = await scrapeRes.json();
@@ -101,6 +106,10 @@ export async function POST(request: Request) {
   const description = scraped.description ? scraped.description.slice(0, 900) : null;
   const imageUrl = scraped.image || null;
   const price = typeof scraped.price === "number" && isFinite(scraped.price) ? scraped.price : null;
+  const regularPrice =
+    price !== null && typeof scraped.regularPrice === "number" && scraped.regularPrice > price
+      ? scraped.regularPrice
+      : null;
 
   const { data: inserted, error: insertError } = await supabase
     .from("registry_items")
@@ -109,6 +118,7 @@ export async function POST(request: Request) {
       name,
       description,
       price,
+      regular_price: regularPrice,
       currency: "USD",
       url,
       image_url: imageUrl,

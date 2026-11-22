@@ -89,9 +89,23 @@ export function ItemCard({
 
         <div className="mt-3 flex items-center gap-3">
           {item.price != null && (
-            <span className="text-sm font-medium">
-              ${Number(item.price).toFixed(2)}
-            </span>
+            item.regular_price != null && Number(item.regular_price) > Number(item.price) ? (
+              <span className="flex items-baseline gap-1.5 text-sm">
+                <span className="font-medium text-red-600 dark:text-red-400">
+                  ${Number(item.price).toFixed(2)}
+                </span>
+                <s className="text-xs text-muted-foreground">
+                  ${Number(item.regular_price).toFixed(2)}
+                </s>
+                <span className="text-xs font-medium text-red-600 dark:text-red-400">
+                  Sale
+                </span>
+              </span>
+            ) : (
+              <span className="text-sm font-medium">
+                ${Number(item.price).toFixed(2)}
+              </span>
+            )
           )}
           {item.quantity_desired > 1 && (
             <span className="text-xs text-muted-foreground">

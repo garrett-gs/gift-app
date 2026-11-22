@@ -5,7 +5,7 @@ export const maxDuration = 60;
 
 export async function POST(request: Request) {
   try {
-    const { url, debugFind } = await request.json();
+    const { url } = await request.json();
 
     if (!url || typeof url !== "string") {
       return NextResponse.json({ error: "URL is required" }, { status: 400 });
@@ -14,17 +14,6 @@ export async function POST(request: Request) {
     const html = await fetchPageHtml(url);
     if (!html) {
       return NextResponse.json({ error: "Could not fetch URL" }, { status: 400 });
-    }
-
-    // TEMP debug: return snippets around a string to inspect retailer markup
-    if (typeof debugFind === "string" && debugFind) {
-      const out: string[] = [];
-      let i = html.indexOf(debugFind);
-      while (i !== -1 && out.length < 12) {
-        out.push(html.slice(Math.max(0, i - 300), i + 100));
-        i = html.indexOf(debugFind, i + 1);
-      }
-      return NextResponse.json({ snippets: out, length: html.length });
     }
 
     // JSON-LD Product blocks often carry price (and richer name/image/description)
@@ -62,6 +51,13 @@ export async function POST(request: Request) {
       ld.price ||
       extractPriceFromMarkup(html);
 
+    // Regular (pre-sale) price — only kept when it's higher than the current price
+    const price = parsePrice(ogPrice);
+    let regularPrice = parsePrice(extractRegularPrice(html) || ld.regularPrice);
+    if (price === null || regularPrice === null || regularPrice <= price || regularPrice > price * 20) {
+      regularPrice = null;
+    }
+
     // Make relative image URLs absolute
     let imageUrl = ogImage || "";
     if (imageUrl && !imageUrl.startsWith("http")) {
@@ -79,7 +75,8 @@ export async function POST(request: Request) {
       title: cleanTitle(decodeEntities(ogTitle || "")).slice(0, 200),
       description: stripTags(decodeEntities(ogDescription || "")).slice(0, 900),
       image: imageUrl,
-      price: parsePrice(ogPrice),
+      price,
+      regularPrice,
       category,
       availableSizes,
     });
@@ -193,6 +190,24 @@ function extractAmazonImage(html: string): string | null {
   return dyn ? dyn[1] : null;
 }
 
+// Pre-sale price shown struck through next to a sale price.
+function extractRegularPrice(html: string): string | null {
+  const patterns: RegExp[] = [
+    // Amazon "List Price" / "Typical price" basis price
+    /apex-basisprice-value[^>]*>\s*<span class=["']a-offscreen["']>\s*\$([\d.,]+)/i,
+    // Screen-reader labels many retailers use (Scheels: "Old Price:")
+    />\s*(?:Old|Original|Regular|Reg\.?|Was|List|Compare at)\s*Price:?\s*<\/span>\s*(?:<[^>]+>\s*)*\$\s?([\d,]+(?:\.\d{2})?)/i,
+    // Common embedded-state keys
+    /"reg_retail":\s*([\d.]+)/,
+    /"(?:listPrice|regularPrice|originalPrice|wasPrice|strikethroughPrice|strikeThroughPrice)"\s*:\s*\{?[^}]{0,60}?"?(?:value|amount)?"?\s*:?\s*"?\$?(\d+\.\d{2})"?/,
+  ];
+  for (const re of patterns) {
+    const m = html.match(re);
+    if (m && parsePrice(m[1]) !== null) return m[1];
+  }
+  return null;
+}
+
 // Last-resort price detection from retailer markup and embedded JSON.
 function extractPriceFromMarkup(html: string): string | null {
   const patterns: RegExp[] = [
@@ -253,10 +268,11 @@ type LdFields = {
   description: string | null;
   image: string | null;
   price: string | null;
+  regularPrice: string | null;
 };
 
 function extractProductJsonLd(html: string): LdFields {
-  const empty: LdFields = { name: null, description: null, image: null, price: null };
+  const empty: LdFields = { name: null, description: null, image: null, price: null, regularPrice: null };
   const scriptRe = /<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
   let match: RegExpExecArray | null;
   while ((match = scriptRe.exec(html)) !== null) {
@@ -343,7 +359,24 @@ function readProductFields(product: Record<string, unknown>): LdFields {
     }
   }
 
-  return { name, description, image, price };
+  // schema.org ListPrice / StrikethroughPrice price specifications
+  let regularPrice: string | null = null;
+  for (const offer of offerList) {
+    if (!offer || typeof offer !== "object") continue;
+    const specs = (offer as Record<string, unknown>).priceSpecification;
+    for (const spec of Array.isArray(specs) ? specs : specs ? [specs] : []) {
+      if (!spec || typeof spec !== "object") continue;
+      const sp = spec as Record<string, unknown>;
+      if (typeof sp.priceType === "string" && /ListPrice|StrikethroughPrice|MSRP/i.test(sp.priceType) &&
+          (typeof sp.price === "string" || typeof sp.price === "number")) {
+        regularPrice = String(sp.price);
+        break;
+      }
+    }
+    if (regularPrice) break;
+  }
+
+  return { name, description, image, price, regularPrice };
 }
 
 function detectCategory(html: string, url: string, title = ""): string | null {
