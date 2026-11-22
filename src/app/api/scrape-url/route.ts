@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
 
+// Firecrawl can take 10–30s on heavily protected retailer pages.
+export const maxDuration = 60;
+
 export async function POST(request: Request) {
   try {
     const { url } = await request.json();
@@ -8,23 +11,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "URL is required" }, { status: 400 });
     }
 
-    // Fetch the page HTML — use a real browser User-Agent so sites don't block us
-    const res = await fetch(url, {
-      headers: {
-        "User-Agent":
-          "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-        Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-        "Accept-Language": "en-US,en;q=0.9",
-      },
-      redirect: "follow",
-      signal: AbortSignal.timeout(10000),
-    });
-
-    if (!res.ok) {
+    const html = await fetchPageHtml(url);
+    if (!html) {
       return NextResponse.json({ error: "Could not fetch URL" }, { status: 400 });
     }
-
-    const html = await res.text();
 
     // JSON-LD Product blocks often carry price (and richer name/image/description)
     // when OG tags don't. Many retailers (NFM, most Demandware/Salesforce Commerce
@@ -69,8 +59,8 @@ export async function POST(request: Request) {
     const availableSizes = extractSizes(html, category);
 
     return NextResponse.json({
-      title: (ogTitle || "").slice(0, 200),
-      description: (ogDescription || "").slice(0, 900),
+      title: decodeEntities(ogTitle || "").slice(0, 200),
+      description: decodeEntities(ogDescription || "").slice(0, 900),
       image: imageUrl,
       price: ogPrice ? parseFloat(ogPrice) : null,
       category,
@@ -79,6 +69,70 @@ export async function POST(request: Request) {
   } catch {
     return NextResponse.json({ error: "Failed to scrape URL" }, { status: 500 });
   }
+}
+
+const BROWSER_HEADERS = {
+  "User-Agent":
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+  Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+  "Accept-Language": "en-US,en;q=0.9",
+};
+
+// Big retailers (Amazon, Target, REI...) block requests from datacenter IPs
+// like Vercel's. Firecrawl fetches through anti-bot proxies, so try it first
+// when a key is configured, and fall back to a direct fetch otherwise.
+async function fetchPageHtml(url: string): Promise<string | null> {
+  const apiKey = process.env.FIRECRAWL_API_KEY;
+  if (apiKey) {
+    try {
+      const res = await fetch("https://api.firecrawl.dev/v2/scrape", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ url, formats: ["rawHtml"], proxy: "auto" }),
+        signal: AbortSignal.timeout(45000),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        const html = json?.data?.rawHtml;
+        const status = json?.data?.metadata?.statusCode;
+        if (typeof html === "string" && html && (!status || status < 400)) {
+          return html;
+        }
+      } else {
+        console.error("Firecrawl scrape failed", res.status, await res.text().catch(() => ""));
+      }
+    } catch (err) {
+      console.error("Firecrawl scrape error", err);
+    }
+  }
+
+  try {
+    const res = await fetch(url, {
+      headers: BROWSER_HEADERS,
+      redirect: "follow",
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!res.ok) return null;
+    return await res.text();
+  } catch {
+    return null;
+  }
+}
+
+function decodeEntities(s: string): string {
+  return s
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCharCode(parseInt(n, 16)))
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .trim();
 }
 
 function extractMeta(html: string, attr: string): string | null {
