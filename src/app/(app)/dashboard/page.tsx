@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { Plus, Gift } from "lucide-react";
+import { Plus, Gift, Heart } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getPeople } from "@/lib/people";
+import { getFavoriteIds } from "@/lib/favorites";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { EmptyState } from "@/components/shared/empty-state";
 import { buttonVariants } from "@/lib/button-variants";
@@ -24,6 +25,23 @@ export default async function DashboardPage() {
     .select("id, title, slug, cover_image_url")
     .eq("owner_id", user!.id)
     .order("created_at", { ascending: false });
+
+  // Registries I've hearted, in the order I hearted them (newest first)
+  const favoriteIds = await getFavoriteIds(supabase, user!.id);
+  const { data: favoriteRows } = favoriteIds?.length
+    ? await supabase
+        .from("registries")
+        .select("id, title, slug, cover_image_url, owner_id")
+        .in("id", favoriteIds)
+    : { data: [] };
+  const favorites = (favoriteRows || []).sort(
+    (a, b) => favoriteIds!.indexOf(a.id) - favoriteIds!.indexOf(b.id)
+  );
+  const favoriteOwners = new Map(
+    (await getPeople(supabase, [...new Set(favorites.map((r) => r.owner_id))])).map(
+      (p) => [p.id, p]
+    )
+  );
 
   // Get registries I'm subscribed to
   const { data: mySubscriptions } = await supabase
@@ -171,6 +189,54 @@ export default async function DashboardPage() {
           )}
         </div>
       </div>
+
+      {/* Hearted registries */}
+      {favoriteIds && (
+        <div className="mt-8">
+          <h2 className="mb-3 text-lg font-semibold">Favorites</h2>
+          {favorites.length > 0 ? (
+            <div className="flex gap-3 overflow-x-auto pb-2 -mx-4 px-4 scrollbar-hide">
+              {favorites.map((reg) => {
+                const owner = favoriteOwners.get(reg.owner_id);
+                const image = reg.cover_image_url || owner?.avatar_url;
+                return (
+                  <Link
+                    key={reg.id}
+                    href={`/registries/${reg.slug}`}
+                    className="w-28 shrink-0 space-y-1.5 text-center"
+                  >
+                    {image ? (
+                      <img
+                        src={image}
+                        alt=""
+                        className="h-28 w-28 rounded-xl border object-cover shadow-sm"
+                      />
+                    ) : (
+                      <div className="flex h-28 w-28 items-center justify-center rounded-xl border bg-muted shadow-sm">
+                        <Gift className="h-8 w-8 text-muted-foreground" />
+                      </div>
+                    )}
+                    <p className="text-xs font-medium leading-tight line-clamp-2">
+                      {reg.title}
+                    </p>
+                    <p className="truncate text-[11px] text-muted-foreground">
+                      {owner?.display_name || "Someone"}
+                    </p>
+                  </Link>
+                );
+              })}
+            </div>
+          ) : (
+            <Link
+              href="/subscriptions"
+              className="flex items-center gap-3 rounded-xl border border-dashed p-4 text-sm text-muted-foreground hover:bg-muted/50"
+            >
+              <Heart className="h-5 w-5 shrink-0" />
+              Open someone&apos;s registry and tap the heart to keep it here.
+            </Link>
+          )}
+        </div>
+      )}
 
       {/* Activity Feed */}
       <div className="mt-8">

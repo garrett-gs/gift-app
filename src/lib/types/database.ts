@@ -217,6 +217,22 @@ export interface Database {
         };
         Relationships: [];
       };
+      registry_favorites: {
+        Row: {
+          user_id: string;
+          registry_id: string;
+          created_at: string;
+        };
+        Insert: {
+          user_id: string;
+          registry_id: string;
+          created_at?: string;
+        };
+        Update: {
+          created_at?: string;
+        };
+        Relationships: [];
+      };
       user_contacts: {
         Row: {
           id: string;

@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { Gift, Calendar, Cake, Heart, ThumbsDown, ChevronRight, ArrowLeft } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getPeople } from "@/lib/people";
+import { getFavoriteIds } from "@/lib/favorites";
+import { FavoriteButton } from "@/components/registry/favorite-button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -64,6 +66,9 @@ export default async function PersonProfilePage({ params }: Props) {
     .from("subscriptions")
     .select("registry_id")
     .eq("subscriber_id", user!.id);
+
+  const favoriteIds =
+    user!.id === id ? null : await getFavoriteIds(supabase, user!.id);
 
   const subscribedIds = new Set(
     (mySubscriptions || []).map((s) => s.registry_id)
@@ -185,35 +190,47 @@ export default async function PersonProfilePage({ params }: Props) {
               )?.label;
 
               return (
-                <Link
+                <div
                   key={reg.id}
-                  href={`/registries/${reg.slug}`}
-                  className="flex items-center gap-4 rounded-xl border bg-card p-4 transition-colors hover:bg-muted/50"
+                  className="flex items-center rounded-xl border bg-card transition-colors hover:bg-muted/50"
                 >
-                  <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
-                    <Gift className="h-5 w-5 text-primary" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="font-medium">{reg.title}</p>
-                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                      {occasionLabel && <span>{occasionLabel}</span>}
-                      {reg.occasion_date && (
-                        <span className="flex items-center gap-1">
-                          <Calendar className="h-3 w-3" />
-                          {new Date(reg.occasion_date).toLocaleDateString()}
-                        </span>
+                  <Link
+                    href={`/registries/${reg.slug}`}
+                    className="flex min-w-0 flex-1 items-center gap-4 p-4"
+                  >
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
+                      <Gift className="h-5 w-5 text-primary" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium">{reg.title}</p>
+                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                        {occasionLabel && <span>{occasionLabel}</span>}
+                        {reg.occasion_date && (
+                          <span className="flex items-center gap-1">
+                            <Calendar className="h-3 w-3" />
+                            {new Date(reg.occasion_date).toLocaleDateString()}
+                          </span>
+                        )}
+                      </div>
+                      {reg.description && (
+                        <p className="mt-1 text-xs text-muted-foreground line-clamp-1">
+                          {reg.description}
+                        </p>
                       )}
                     </div>
-                    {reg.description && (
-                      <p className="mt-1 text-xs text-muted-foreground line-clamp-1">
-                        {reg.description}
-                      </p>
+                    {reg.isFollowing && (
+                      <span className="text-xs text-green-600 font-medium shrink-0">Following</span>
                     )}
-                  </div>
-                  {reg.isFollowing && (
-                    <span className="text-xs text-green-600 font-medium shrink-0">Following</span>
+                  </Link>
+                  {favoriteIds && (
+                    <FavoriteButton
+                      registryId={reg.id}
+                      registryTitle={reg.title}
+                      initialFavorite={favoriteIds.includes(reg.id)}
+                      className="pr-2"
+                    />
                   )}
-                </Link>
+                </div>
               );
             })
           ) : (

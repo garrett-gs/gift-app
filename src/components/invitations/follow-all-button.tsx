@@ -13,7 +13,7 @@ interface FollowAllButtonProps {
 
 export function FollowAllButton({ registryIds, alreadyFollowingAll }: FollowAllButtonProps) {
   const [pending, setPending] = useState(false);
-  const [done, setDone] = useState(alreadyFollowingAll);
+  const [done, setDone] = useState(false);
   const router = useRouter();
 
   async function handleFollow() {
@@ -31,7 +31,7 @@ export function FollowAllButton({ registryIds, alreadyFollowingAll }: FollowAllB
     router.refresh();
   }
 
-  if (done) {
+  if (done || alreadyFollowingAll) {
     return (
       <Button disabled className="gap-2 bg-green-600 text-white hover:bg-green-600">
         <Check className="h-4 w-4" />

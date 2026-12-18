@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Pencil, Calendar, Gift, Heart } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getPeople } from "@/lib/people";
+import { getFavoriteIds } from "@/lib/favorites";
+import { FavoriteButton } from "@/components/registry/favorite-button";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/shared/empty-state";
 import { AddItemDialog } from "@/components/items/add-item-dialog";
@@ -61,6 +63,9 @@ export default async function RegistryDetailPage({ params }: Props) {
       .single();
     isSubscriber = !!sub;
   }
+
+  const favoriteIds =
+    user && !isOwner ? await getFavoriteIds(supabase, user.id) : null;
 
   const { data: items } = await supabase
     .from("registry_items")
@@ -122,6 +127,14 @@ export default async function RegistryDetailPage({ params }: Props) {
           <h1 className="text-2xl font-bold">{registry.title}</h1>
           {registry.is_public && (
             <Badge variant="secondary">Public</Badge>
+          )}
+          {favoriteIds && (
+            <FavoriteButton
+              registryId={registry.id}
+              registryTitle={registry.title}
+              initialFavorite={favoriteIds.includes(registry.id)}
+              className="ml-auto"
+            />
           )}
         </div>
         {!isOwner && (
