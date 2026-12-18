@@ -14,6 +14,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ImageUpload } from "@/components/items/image-upload";
+import { BarcodeScanner } from "@/components/items/barcode-scanner";
 import { addItem } from "@/actions/items";
 
 interface QuickAddItemProps {
@@ -164,6 +165,22 @@ export function QuickAddItem({
           </SelectContent>
         </Select>
       </div>
+
+      {/* Scan a barcode (in a store) — not needed when a link was shared in */}
+      {!sharedUrl && (
+        <BarcodeScanner
+          onProductFound={(product) => {
+            if (product.name) setName(product.name);
+            if (product.price) setPrice(String(product.price));
+            if (product.imageUrl) setImageUrl(product.imageUrl);
+            if (product.url) {
+              setUrl(product.url);
+              // Pull the store page for the real price/photo when we have one
+              if (!product.price || !product.imageUrl) fetchFromUrl(product.url);
+            }
+          }}
+        />
+      )}
 
       {/* Loading state */}
       {fetching && (
