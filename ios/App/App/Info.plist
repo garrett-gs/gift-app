@@ -58,5 +58,17 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>GIFT uses the camera to scan barcodes and take photos of items for your registry.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>GIFT lets you choose photos for your registry items and profile.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>GIFT can save item photos to your library.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>GIFT uses your location to find nearby stores that carry registry items.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>GIFT uses your location to find nearby stores that carry registry items.</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 </dict>
 </plist>
