@@ -116,8 +116,16 @@
   * {
     @apply border-border outline-ring/50;
   }
-  html, body {
-    @apply overflow-x-hidden;
+  /* Clip sideways overflow on the page only. "hidden" on body (or nested
+     wrappers) turns them into extra scroll containers, which breaks the sticky
+     header and causes cut-off painting on iOS. */
+  html {
+    overflow-x: hidden;
+  }
+  @supports (overflow: clip) {
+    html, body {
+      overflow-x: clip;
+    }
   }
   body {
     @apply bg-background text-foreground;
@@ -129,6 +137,18 @@
   html {
     @apply font-sans;
   }
+}
+
+/* Signed-in screens: the header and tab bar cover the iPhone safe areas
+   themselves, and the page behind is white, so no gray shows around the
+   content or when scrolling bounces past the end. */
+html:has(.app-shell),
+body:has(.app-shell) {
+  background: white;
+}
+body:has(.app-shell) {
+  padding-top: 0;
+  padding-bottom: 0;
 }
 
 /* White content area */

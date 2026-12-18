@@ -19,7 +19,7 @@ export function TopNav({ displayName }: { displayName: string }) {
   return (
     <>
       {/* Top bar */}
-      <header className="sticky top-0 z-50 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+      <header className="sticky top-0 z-50 border-b pt-[env(safe-area-inset-top,0px)] bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
         <div className="flex h-14 items-center justify-between px-4 md:px-6">
           <Link href="/dashboard" className="flex items-center gap-2">
             <Gift className="h-5 w-5" />
@@ -31,7 +31,7 @@ export function TopNav({ displayName }: { displayName: string }) {
       </header>
 
       {/* Bottom tab bar — mobile only */}
-      <nav className="fixed left-0 right-0 z-50 bg-background md:hidden" style={{ bottom: "env(safe-area-inset-bottom, 0px)" }}>
+      <nav className="fixed inset-x-0 bottom-0 z-50 bg-background pb-[env(safe-area-inset-bottom,0px)] md:hidden">
         <div className="flex items-stretch justify-around px-2">
           {bottomTabs.map((tab) => {
             const isActive = pathname === tab.href || pathname.startsWith(tab.href + "/");

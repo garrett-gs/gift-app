@@ -28,13 +28,13 @@ export default async function AppLayout({
 
   return (
     <BiometricGate>
-      <div className="flex min-h-screen overflow-x-hidden">
+      <div className="app-shell flex min-h-dvh">
         <DeepLinkHandler />
         <ShareCredentialsSync />
         <AppSidebar />
         <div className="flex min-w-0 flex-1 flex-col">
           <TopNav displayName={displayName} />
-          <main className="flex-1 overflow-x-hidden px-4 py-6 pb-40 md:px-8 md:pb-24">{children}</main>
+          <main className="min-w-0 flex-1 px-4 py-6 pb-40 md:px-8 md:pb-24">{children}</main>
           <AddItemFab />
         </div>
       </div>

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { ScanFace, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { authenticate, isBiometricEnabled } from "@/lib/biometric";
+import { authenticate, hasNativeBiometrics, isBiometricEnabled } from "@/lib/biometric";
 
 type GateState = "checking" | "prompting" | "failed" | "unlocked";
 
@@ -14,7 +14,9 @@ export function BiometricGate({ children }: { children: React.ReactNode }) {
     let cancelled = false;
     (async () => {
       const { Capacitor } = await import("@capacitor/core");
-      if (!Capacitor.isNativePlatform() || !isBiometricEnabled()) {
+      // Without the native plugin Face ID can never succeed, so don't lock
+      // people out; they still need a signed-in session.
+      if (!Capacitor.isNativePlatform() || !isBiometricEnabled() || !hasNativeBiometrics()) {
         if (!cancelled) setState("unlocked");
         return;
       }

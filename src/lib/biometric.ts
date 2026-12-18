@@ -4,6 +4,17 @@ import { Capacitor } from "@capacitor/core";
 
 const ENABLED_KEY = "biometric-enabled";
 
+// True only when the native Face ID plugin is compiled into this build.
+// Never call the plugin without it: its JS fallback calls itself forever and
+// freezes the whole page. (Capacitor.isPluginAvailable() can't be used here —
+// it reports true once the plugin's JS is loaded, even with no native code.)
+export function hasNativeBiometrics(): boolean {
+  const headers = (
+    Capacitor as unknown as { PluginHeaders?: readonly { name: string }[] }
+  ).PluginHeaders;
+  return !!headers?.some((h) => h.name === "BiometricAuthNative");
+}
+
 export type BiometricSupport = {
   available: boolean;
   reason?: string;
@@ -12,6 +23,9 @@ export type BiometricSupport = {
 export async function checkBiometricSupport(): Promise<BiometricSupport> {
   if (!Capacitor.isNativePlatform()) {
     return { available: false, reason: "Only on iOS/Android" };
+  }
+  if (!hasNativeBiometrics()) {
+    return { available: false, reason: "Not included in this version of the app." };
   }
   try {
     const { BiometricAuth } = await import("@aparajita/capacitor-biometric-auth");
@@ -25,6 +39,7 @@ export async function checkBiometricSupport(): Promise<BiometricSupport> {
 
 export async function authenticate(reason = "Unlock GIFT"): Promise<boolean> {
   if (!Capacitor.isNativePlatform()) return true;
+  if (!hasNativeBiometrics()) return false;
   try {
     const { BiometricAuth } = await import("@aparajita/capacitor-biometric-auth");
     await BiometricAuth.authenticate({
