@@ -195,6 +195,9 @@ export default async function RegistryDetailPage({ params }: Props) {
         )}
       </div>
 
+      {/* Floating add button — adds straight to this registry */}
+      {isOwner && <AddItemDialog registryId={registry.id} floating />}
+
       {/* Items */}
       <div className="mt-8">
         {items && items.length > 0 ? (
