@@ -23,7 +23,7 @@ export function QuickShareButton({
     if (!result.success) return;
 
     const url = `${window.location.origin}/invite/${result.data}`;
-    const shareText = `Check out my gift registry "${registryTitle}" on GIFT!`;
+    const shareText = `Follow my "${registryTitle}" gift list on GIFT 🎁 Tap the link to join, then claim what you'll get me so there are no doubles (I can't see who picks what!)`;
 
     // Use native share sheet if available (mobile)
     if (navigator.share) {

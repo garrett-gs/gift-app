@@ -13,21 +13,30 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 export function SignUpForm({ redirectTo }: { redirectTo?: string }) {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const [pending, setPending] = useState(false);
+  const router = useRouter();
+  const fromInvite = !!redirectTo?.startsWith("/invite/");
 
   async function handleSubmit(formData: FormData) {
     setPending(true);
     setError(null);
+    if (redirectTo) formData.set("next", redirectTo);
     const result = await signUp(formData);
-    setPending(false);
 
     if (!result.success) {
+      setPending(false);
       setError(result.error);
+    } else if (!result.data.needsConfirmation) {
+      // Signed in already — continue to the invite (or dashboard)
+      router.push(redirectTo || "/dashboard");
+      router.refresh();
     } else {
+      setPending(false);
       setSuccess(true);
     }
   }
@@ -39,7 +48,7 @@ export function SignUpForm({ redirectTo }: { redirectTo?: string }) {
           <CardTitle>Check your email</CardTitle>
           <CardDescription>
             We sent you a confirmation link. Click it to activate your account.
-            {redirectTo && " You'll be redirected after confirming."}
+            {fromInvite && " It will bring you right back to the gift list you were invited to."}
           </CardDescription>
         </CardHeader>
       </Card>
@@ -49,9 +58,11 @@ export function SignUpForm({ redirectTo }: { redirectTo?: string }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Create your account</CardTitle>
+        <CardTitle>{fromInvite ? "You're invited! 🎁" : "Create your account"}</CardTitle>
         <CardDescription>
-          Start building your gift registries
+          {fromInvite
+            ? "Create a free GIFT account to see the gift list and claim what you'll buy. It takes about a minute."
+            : "Start building your gift registries"}
         </CardDescription>
       </CardHeader>
       <CardContent>

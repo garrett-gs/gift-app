@@ -2,10 +2,20 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { signUpSchema, signInSchema, resetPasswordSchema } from "@/lib/validators/auth";
 import type { ActionResult } from "@/lib/types";
 
-export async function signUp(formData: FormData): Promise<ActionResult> {
+// Only allow same-site relative paths ("/invite/abc"), never "//evil.com".
+function safeNext(value: unknown): string | null {
+  return typeof value === "string" && value.startsWith("/") && !value.startsWith("//")
+    ? value
+    : null;
+}
+
+export async function signUp(
+  formData: FormData
+): Promise<ActionResult<{ needsConfirmation: boolean }>> {
   const raw = {
     email: formData.get("email"),
     password: formData.get("password"),
@@ -17,14 +27,23 @@ export async function signUp(formData: FormData): Promise<ActionResult> {
     return { success: false, error: parsed.error.issues[0].message };
   }
 
+  // After confirming their email, send them back to where they started
+  // (e.g. the invite they were accepting) instead of the dashboard.
+  const next = safeNext(formData.get("next")) || "/dashboard";
+  const h = await headers();
+  const origin =
+    h.get("origin") ||
+    (h.get("host") ? `https://${h.get("host")}` : "https://give-a-gift.app");
+
   const supabase = await createClient();
-  const { error } = await supabase.auth.signUp({
+  const { data, error } = await supabase.auth.signUp({
     email: parsed.data.email,
     password: parsed.data.password,
     options: {
       data: {
         display_name: parsed.data.displayName,
       },
+      emailRedirectTo: `${origin}/auth/callback?next=${encodeURIComponent(next)}`,
     },
   });
 
@@ -32,7 +51,8 @@ export async function signUp(formData: FormData): Promise<ActionResult> {
     return { success: false, error: error.message };
   }
 
-  return { success: true, data: undefined };
+  // With "Confirm email" off in Supabase, signUp signs them in right away.
+  return { success: true, data: { needsConfirmation: !data.session } };
 }
 
 export async function signIn(formData: FormData): Promise<ActionResult> {

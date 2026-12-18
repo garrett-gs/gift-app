@@ -22,6 +22,12 @@ export default async function InvitePage({ params }: Props) {
     data: { user },
   } = await supabase.auth.getUser();
 
+  // Logged-out visitors can't read invitations yet (RLS), so send them
+  // through sign-up first; they come back here afterwards.
+  if (!user) {
+    redirect(`/signup?next=/invite/${token}`);
+  }
+
   // Look up the invitation
   const { data: invitation } = await supabase
     .from("invitations")
@@ -62,32 +68,6 @@ export default async function InvitePage({ params }: Props) {
         </div>
       </div>
     );
-  }
-
-  // Check if already accepted
-  if (invitation.accepted_at) {
-    if (user) {
-      redirect("/subscriptions");
-    }
-    return (
-      <div className="flex min-h-screen flex-col items-center justify-center px-4">
-        <div className="text-center">
-          <Gift className="mx-auto h-12 w-12 text-muted-foreground" />
-          <h1 className="mt-4 text-2xl font-bold">Already accepted</h1>
-          <p className="mt-2 text-muted-foreground">
-            This invitation has already been used.
-          </p>
-          <Link href="/login" className="mt-4 inline-block text-primary hover:underline">
-            Log in to view your subscriptions
-          </Link>
-        </div>
-      </div>
-    );
-  }
-
-  // If not logged in, redirect to signup with a return URL
-  if (!user) {
-    redirect(`/signup?next=/invite/${token}`);
   }
 
   // Get registry and owner info
