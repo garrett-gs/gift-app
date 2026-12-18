@@ -53,11 +53,10 @@ export default async function DashboardPage() {
     (s) => s.registry_id
   );
 
-  // Get recent items from subscribed registries
+  // Items added to subscribed registries in the last 30 days
   interface FeedItem {
     id: string;
     name: string;
-    price: number | null;
     image_url: string | null;
     created_at: string;
     registry_id: string;
@@ -81,13 +80,16 @@ export default async function DashboardPage() {
   let feedProfiles: FeedProfile[] = [];
 
   if (subscribedRegistryIds.length > 0) {
+    const since = new Date();
+    since.setDate(since.getDate() - 30);
     const { data: recentItems } = await supabase
       .from("registry_items")
-      .select("id, name, price, image_url, created_at, registry_id")
+      .select("id, name, image_url, created_at, registry_id")
       .in("registry_id", subscribedRegistryIds)
       .eq("is_archived", false)
+      .gte("created_at", since.toISOString())
       .order("created_at", { ascending: false })
-      .limit(20);
+      .limit(1000);
 
     feedItems = recentItems || [];
 
@@ -108,7 +110,15 @@ export default async function DashboardPage() {
   const regMap = new Map(feedRegistries.map((r) => [r.id, r]));
   const profileMap = new Map(feedProfiles.map((p) => [p.id, p]));
 
-  // Group feed items by date
+  // One line per registry, most recently added-to first (items are newest first)
+  const itemsByRegistry = new Map<string, FeedItem[]>();
+  for (const item of feedItems) {
+    const group = itemsByRegistry.get(item.registry_id);
+    if (group) group.push(item);
+    else itemsByRegistry.set(item.registry_id, [item]);
+  }
+  const updates = [...itemsByRegistry].slice(0, 20);
+
   function timeAgo(dateStr: string) {
     const now = new Date();
     const date = new Date(dateStr);
@@ -242,10 +252,11 @@ export default async function DashboardPage() {
       <div className="mt-8">
         <h2 className="text-lg font-semibold mb-4">What&apos;s New</h2>
 
-        {feedItems.length > 0 ? (
+        {updates.length > 0 ? (
           <div className="space-y-3">
-            {feedItems.map((item) => {
-              const reg = regMap.get(item.registry_id);
+            {updates.map(([registryId, items]) => {
+              const reg = regMap.get(registryId);
+              const image = items.find((i) => i.image_url)?.image_url;
               const owner = reg ? profileMap.get(reg.owner_id) : null;
               const ownerInitials = (owner?.display_name || "?")
                 .split(" ")
@@ -256,7 +267,7 @@ export default async function DashboardPage() {
 
               return (
                 <Link
-                  key={item.id}
+                  key={registryId}
                   href={`/registries/${reg?.slug || ""}`}
                   className="flex gap-3 rounded-xl border bg-card p-3 transition-colors hover:bg-muted/50"
                 >
@@ -273,27 +284,22 @@ export default async function DashboardPage() {
                     <p className="text-sm">
                       <span className="font-semibold">{owner?.display_name || "Someone"}</span>
                       {" added "}
-                      <span className="font-semibold">{item.name}</span>
+                      <span className="font-semibold">
+                        {items.length === 1 ? items[0].name : `${items.length} things`}
+                      </span>
                       {" to "}
                       <span className="text-muted-foreground">{reg?.title || "a registry"}</span>
                     </p>
-                    <div className="flex items-center gap-2 mt-0.5">
-                      {item.price != null && (
-                        <span className="text-xs text-muted-foreground">
-                          ${Number(item.price).toFixed(2)}
-                        </span>
-                      )}
-                      <span className="text-xs text-muted-foreground">
-                        {timeAgo(item.created_at)}
-                      </span>
-                    </div>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      {timeAgo(items[0].created_at)}
+                    </p>
                   </div>
 
                   {/* Item image */}
-                  {item.image_url && (
+                  {image && (
                     <img
-                      src={item.image_url}
-                      alt={item.name}
+                      src={image}
+                      alt=""
                       className="h-14 w-14 rounded-lg object-cover shrink-0"
                     />
                   )}
@@ -304,7 +310,7 @@ export default async function DashboardPage() {
         ) : (
           <EmptyState
             icon={<Gift className="h-12 w-12" />}
-            title="No activity yet"
+            title="Nothing new lately"
             description={
               subscribedRegistryIds.length > 0
                 ? "When people you follow add items to their registries, they'll show up here."
