@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Check, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -19,7 +20,7 @@ interface SpecialOccasion {
 
 export function ProfileEditor({ profile }: { profile: Profile }) {
   const [pending, setPending] = useState(false);
-  const [success, setSuccess] = useState(false);
+  const router = useRouter();
   const [error, setError] = useState<string | null>(null);
 
   const [displayName, setDisplayName] = useState(profile.display_name);
@@ -33,6 +34,14 @@ export function ProfileEditor({ profile }: { profile: Profile }) {
   const [specialOccasions, setSpecialOccasions] = useState<SpecialOccasion[]>(
     (profile.special_occasions as unknown as SpecialOccasion[]) || []
   );
+
+  // "Saved" holds only while the form still matches what was last saved, so
+  // the button goes back to "Save Profile" as soon as anything is edited.
+  const formValues = JSON.stringify([
+    displayName, avatarUrl, phone, birthday, anniversary, bio, interests, dislikes, specialOccasions,
+  ]);
+  const [savedValues, setSavedValues] = useState<string | null>(null);
+  const saved = savedValues === formValues;
 
   function addOccasion() {
     setSpecialOccasions([...specialOccasions, { name: "", date: "" }]);
@@ -52,14 +61,13 @@ export function ProfileEditor({ profile }: { profile: Profile }) {
     e.preventDefault();
     setPending(true);
     setError(null);
-    setSuccess(false);
 
     const supabase = createClient();
 
     // Filter out empty occasions
     const validOccasions = specialOccasions.filter((o) => o.name && o.date);
 
-    const { error: updateError } = await supabase
+    const { data: updated, error: updateError } = await supabase
       .from("profiles")
       .update({
         display_name: displayName,
@@ -72,15 +80,19 @@ export function ProfileEditor({ profile }: { profile: Profile }) {
         interests: interests || null,
         dislikes: dislikes || null,
       })
-      .eq("id", profile.id);
+      .eq("id", profile.id)
+      .select("id");
 
     setPending(false);
 
     if (updateError) {
       setError(updateError.message);
+    } else if (!updated?.length) {
+      // No error but nothing changed, e.g. the sign-in expired
+      setError("Your profile wasn't saved. Please sign in again and retry.");
     } else {
-      setSuccess(true);
-      setTimeout(() => setSuccess(false), 3000);
+      setSavedValues(formValues);
+      router.refresh(); // update the profile card at the top of the page
     }
   }
 
@@ -268,10 +280,16 @@ export function ProfileEditor({ profile }: { profile: Profile }) {
       </div>
 
       {error && <p className="text-sm text-destructive">{error}</p>}
-      {success && <p className="text-sm text-green-600">Profile saved!</p>}
 
-      <Button type="submit" className="w-full" disabled={pending}>
-        {pending ? "Saving..." : "Save Profile"}
+      <Button
+        type="submit"
+        className={saved && !pending ? "w-full gap-2 bg-gray-300 text-gray-700 hover:bg-gray-300" : "w-full"}
+        disabled={pending}
+      >
+        {saved && !pending && <Check className="h-4 w-4" />}
+        <span aria-live="polite">
+          {pending ? "Saving..." : saved ? "Profile Saved" : "Save Profile"}
+        </span>
       </Button>
     </form>
   );
