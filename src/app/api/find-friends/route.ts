@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { findPeople } from "@/lib/people";
 import { NextResponse } from "next/server";
 
 export async function POST(request: Request) {
@@ -29,15 +30,11 @@ export async function POST(request: Request) {
     }
 
     // Find matching profiles (exclude self)
-    const { data: profiles } = await supabase
-      .from("profiles")
-      .select("id, display_name, avatar_url, email")
-      .in("email", normalizedEmails)
-      .neq("id", user.id);
+    const profiles = await findPeople(supabase, user.id, normalizedEmails, []);
 
     // For each found user, check if we already subscribe to any of their registries
     const foundUsers = [];
-    for (const profile of profiles || []) {
+    for (const profile of profiles) {
       const { data: registries } = await supabase
         .from("registries")
         .select("id, title, slug, is_public")

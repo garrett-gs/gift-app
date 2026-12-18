@@ -7,7 +7,7 @@ import { PRIORITY_LABELS, PRIORITY_COLORS } from "@/lib/constants";
 import { PurchaseButton } from "@/components/items/purchase-button";
 import { PurchaseBadge } from "@/components/items/purchase-badge";
 import { markReceived } from "@/actions/items";
-import type { RegistryItem, Purchase, Profile } from "@/lib/types";
+import type { RegistryItem, Purchase, Person } from "@/lib/types";
 
 const STORE_NAMES: Record<string, string> = {
   amazon: "Amazon",
@@ -46,7 +46,7 @@ interface ItemCardProps {
   isSubscriber: boolean;
   currentUserId?: string;
   purchases?: Purchase[];
-  purchaserProfiles?: Profile[];
+  purchaserProfiles?: Person[];
   onTap?: (item: RegistryItem) => void;
 }
 

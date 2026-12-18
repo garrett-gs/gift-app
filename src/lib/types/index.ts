@@ -2,6 +2,11 @@ import type { Database } from "./database";
 
 // Convenience type aliases
 export type Profile = Database["public"]["Tables"]["profiles"]["Row"];
+// What one person may see of another (see get_people in migration 00010)
+export type Person = Pick<
+  Profile,
+  "id" | "display_name" | "avatar_url" | "bio" | "interests" | "dislikes" | "birthday"
+>;
 export type Registry = Database["public"]["Tables"]["registries"]["Row"];
 export type RegistryItem = Database["public"]["Tables"]["registry_items"]["Row"];
 export type Purchase = Database["public"]["Tables"]["purchases"]["Row"];

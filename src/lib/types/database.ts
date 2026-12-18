@@ -306,6 +306,32 @@ export interface Database {
         Args: { p_token: string };
         Returns: Json;
       };
+      get_people: {
+        Args: { p_ids: string[] };
+        Returns: {
+          id: string;
+          display_name: string;
+          avatar_url: string | null;
+          bio: string | null;
+          interests: string | null;
+          dislikes: string | null;
+          birthday: string | null;
+        }[];
+      };
+      find_people: {
+        Args: { p_emails: string[]; p_phones: string[] };
+        Returns: {
+          id: string;
+          display_name: string;
+          avatar_url: string | null;
+          matched_email: string | null;
+          matched_phone: string | null;
+        }[];
+      };
+      get_invitation: {
+        Args: { p_token: string };
+        Returns: Json;
+      };
       follow_registry: {
         Args: { p_registry_id: string };
         Returns: Json;

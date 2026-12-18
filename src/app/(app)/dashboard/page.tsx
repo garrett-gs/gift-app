@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Plus, Gift } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import { getPeople } from "@/lib/people";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { EmptyState } from "@/components/shared/empty-state";
 import { buttonVariants } from "@/lib/button-variants";
@@ -81,11 +82,7 @@ export default async function DashboardPage() {
       feedRegistries = regs || [];
 
       const ownerIds = [...new Set(feedRegistries.map((r) => r.owner_id))];
-      const { data: profiles } = await supabase
-        .from("profiles")
-        .select("id, display_name, avatar_url")
-        .in("id", ownerIds);
-      feedProfiles = profiles || [];
+      feedProfiles = await getPeople(supabase, ownerIds);
     }
   }
 

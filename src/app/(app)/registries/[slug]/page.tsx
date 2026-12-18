@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Pencil, Calendar, Gift, Heart } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import { getPeople } from "@/lib/people";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/shared/empty-state";
 import { AddItemDialog } from "@/components/items/add-item-dialog";
@@ -12,7 +13,7 @@ import { OCCASION_TYPES } from "@/lib/constants";
 import { buttonVariants } from "@/lib/button-variants";
 import { cn } from "@/lib/utils";
 import type { Metadata } from "next";
-import type { Purchase, Profile } from "@/lib/types";
+import type { Purchase, Person } from "@/lib/types";
 
 type Props = {
   params: Promise<{ slug: string }>;
@@ -72,7 +73,7 @@ export default async function RegistryDetailPage({ params }: Props) {
   // Only fetch purchases if the viewer is NOT the owner.
   // The database RLS (Layer 1) would block it anyway, but we don't even query.
   let purchases: Purchase[] = [];
-  let purchaserProfiles: Profile[] = [];
+  let purchaserProfiles: Person[] = [];
 
   if (!isOwner && isSubscriber && items && items.length > 0) {
     const itemIds = items.map((i) => i.id);
@@ -87,22 +88,14 @@ export default async function RegistryDetailPage({ params }: Props) {
     // Get purchaser profiles for display
     if (purchases.length > 0) {
       const purchaserIds = [...new Set(purchases.map((p) => p.purchaser_id))];
-      const { data: profiles } = await supabase
-        .from("profiles")
-        .select("*")
-        .in("id", purchaserIds);
-      purchaserProfiles = profiles || [];
+      purchaserProfiles = await getPeople(supabase, purchaserIds);
     }
   }
 
   // Get owner profile for display to non-owners
   let ownerName = "";
   if (!isOwner) {
-    const { data: ownerProfile } = await supabase
-      .from("profiles")
-      .select("display_name")
-      .eq("id", registry.owner_id)
-      .single();
+    const [ownerProfile] = await getPeople(supabase, [registry.owner_id]);
     ownerName = ownerProfile?.display_name || "Someone";
   }
 

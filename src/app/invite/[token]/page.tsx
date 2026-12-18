@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { getInvitation } from "@/lib/invitation";
 import { redirect } from "next/navigation";
 import { AcceptInvite } from "@/components/invitations/accept-invite";
 import { Gift } from "lucide-react";
@@ -29,11 +30,7 @@ export default async function InvitePage({ params }: Props) {
   }
 
   // Look up the invitation
-  const { data: invitation } = await supabase
-    .from("invitations")
-    .select("*")
-    .eq("invite_token", token)
-    .single();
+  const invitation = await getInvitation(supabase, token);
 
   if (!invitation) {
     return (
@@ -70,25 +67,12 @@ export default async function InvitePage({ params }: Props) {
     );
   }
 
-  // Get registry and owner info
-  const { data: registry } = await supabase
-    .from("registries")
-    .select("title, owner_id")
-    .eq("id", invitation.registry_id)
-    .single();
-
-  const { data: owner } = await supabase
-    .from("profiles")
-    .select("display_name")
-    .eq("id", registry?.owner_id || "")
-    .single();
-
   return (
     <div className="flex min-h-screen flex-col items-center justify-center px-4">
       <AcceptInvite
         token={token}
-        registryTitle={registry?.title || "Gift Registry"}
-        ownerName={owner?.display_name || "Someone"}
+        registryTitle={invitation.registry_title || "Gift Registry"}
+        ownerName={invitation.owner_name || "Someone"}
       />
     </div>
   );

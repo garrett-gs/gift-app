@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Heart, Cake, UserPlus, Search } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import { getPeople } from "@/lib/people";
 import { EmptyState } from "@/components/shared/empty-state";
 import { NearbyAlert } from "@/components/shared/nearby-alert";
 import type { Metadata } from "next";
@@ -58,12 +59,7 @@ export default async function MyPeoplePage() {
   ];
 
   // Get full profiles for each person
-  const { data: owners } = ownerIds.length
-    ? await supabase
-        .from("profiles")
-        .select("id, display_name, avatar_url, bio, birthday, interests")
-        .in("id", ownerIds)
-    : { data: [] };
+  const owners = await getPeople(supabase, ownerIds);
 
   // Group registries by owner
   type PersonProfile = {
@@ -89,7 +85,7 @@ export default async function MyPeoplePage() {
     }
   >();
 
-  for (const owner of owners || []) {
+  for (const owner of owners) {
     peopleMap.set(owner.id, { profile: owner as PersonProfile, registries: [] });
   }
 

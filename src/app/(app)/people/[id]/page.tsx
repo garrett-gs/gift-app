@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Gift, Calendar, Cake, Heart, ThumbsDown, ChevronRight, ArrowLeft } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import { getPeople } from "@/lib/people";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -16,11 +17,7 @@ type Props = {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
   const supabase = await createClient();
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("display_name")
-    .eq("id", id)
-    .single();
+  const [profile] = await getPeople(supabase, [id]);
 
   return { title: profile?.display_name || "Profile" };
 }
@@ -49,11 +46,7 @@ export default async function PersonProfilePage({ params }: Props) {
   } = await supabase.auth.getUser();
 
   // Get this person's profile
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("*")
-    .eq("id", id)
-    .single();
+  const [profile] = await getPeople(supabase, [id]);
 
   if (!profile) {
     notFound();

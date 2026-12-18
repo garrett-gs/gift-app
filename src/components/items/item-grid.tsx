@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { ItemCard } from "@/components/items/item-card";
 import { EditItemDialog } from "@/components/items/edit-item-dialog";
-import type { RegistryItem, Purchase, Profile } from "@/lib/types";
+import type { RegistryItem, Purchase, Person } from "@/lib/types";
 
 interface ItemGridProps {
   items: RegistryItem[];
@@ -12,7 +12,7 @@ interface ItemGridProps {
   isSubscriber: boolean;
   currentUserId?: string;
   purchases?: Purchase[];
-  purchaserProfiles?: Profile[];
+  purchaserProfiles?: Person[];
 }
 
 export function ItemGrid({

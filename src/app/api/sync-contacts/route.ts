@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { findPeople } from "@/lib/people";
 import { NextResponse } from "next/server";
 import { normalizePhone } from "@/lib/parse-vcf";
 
@@ -66,41 +67,21 @@ export async function POST(request: Request) {
     const allEmails = Array.from(emailSet);
     const allPhones = Array.from(phoneSet);
 
-    // Find matching profiles by email
-    let matchedProfiles: { id: string; display_name: string; avatar_url: string | null; email: string; phone: string | null }[] = [];
-
-    if (allEmails.length > 0) {
-      const { data: emailMatches } = await supabase
-        .from("profiles")
-        .select("id, display_name, avatar_url, email, phone")
-        .in("email", allEmails)
-        .neq("id", user.id);
-      if (emailMatches) matchedProfiles.push(...emailMatches);
-    }
-
-    // Find matching profiles by phone
-    if (allPhones.length > 0) {
-      const { data: phoneMatches } = await supabase
-        .from("profiles")
-        .select("id, display_name, avatar_url, email, phone")
-        .in("phone", allPhones)
-        .neq("id", user.id);
-      if (phoneMatches) {
-        // Deduplicate
-        const existingIds = new Set(matchedProfiles.map((p) => p.id));
-        for (const pm of phoneMatches) {
-          if (!existingIds.has(pm.id)) matchedProfiles.push(pm);
-        }
-      }
-    }
+    const matchedProfiles = await findPeople(supabase, user.id, allEmails, allPhones);
 
     // Update matched contacts
     for (const profile of matchedProfiles) {
-      await supabase
-        .from("user_contacts")
-        .update({ matched_user_id: profile.id, updated_at: new Date().toISOString() })
-        .eq("user_id", user.id)
-        .or(`contact_email.eq.${profile.email}${profile.phone ? `,contact_phone.eq.${profile.phone}` : ""}`);
+      for (const [column, value] of [
+        ["contact_email", profile.matched_email],
+        ["contact_phone", profile.matched_phone],
+      ] as const) {
+        if (!value) continue;
+        await supabase
+          .from("user_contacts")
+          .update({ matched_user_id: profile.id, updated_at: new Date().toISOString() })
+          .eq("user_id", user.id)
+          .eq(column, value);
+      }
     }
 
     // Get public registries for matched users

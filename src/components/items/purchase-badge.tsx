@@ -1,9 +1,9 @@
 import { Check, Clock } from "lucide-react";
-import type { Purchase, Profile } from "@/lib/types";
+import type { Purchase, Person } from "@/lib/types";
 
 interface PurchaseBadgeProps {
   purchases: Purchase[];
-  profiles: Profile[];
+  profiles: Person[];
 }
 
 export function PurchaseBadge({ purchases, profiles }: PurchaseBadgeProps) {
