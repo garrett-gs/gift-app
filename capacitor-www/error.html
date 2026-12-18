@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>GIFT</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body {
+      margin: 0; min-height: 100vh; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 14px; padding: 24px;
+      box-sizing: border-box; text-align: center;
+      font-family: -apple-system, system-ui, sans-serif;
+      background: #fff; color: #111;
+    }
+    p { margin: 0; }
+    .title { font-size: 20px; font-weight: 700; }
+    .sub { font-size: 15px; color: #666; max-width: 280px; line-height: 1.4; }
+    button {
+      margin-top: 8px; border: 0; border-radius: 10px; padding: 12px 28px;
+      font-size: 16px; font-weight: 600; background: #111; color: #fff;
+    }
+    @media (prefers-color-scheme: dark) {
+      body { background: #000; color: #fff; }
+      .sub { color: #aaa; }
+      button { background: #fff; color: #000; }
+    }
+  </style>
+</head>
+<body>
+  <p class="title">Can't reach GIFT</p>
+  <p class="sub">Check your internet connection, then try again.</p>
+  <button type="button" id="retry">Try again</button>
+  <script>
+    var APP_URL = "https://gift-app-lyart.vercel.app/dashboard";
+    function retry() { window.location.href = APP_URL; }
+    document.getElementById("retry").addEventListener("click", retry);
+    // Retry on its own when the connection comes back.
+    window.addEventListener("online", retry);
+  </script>
+</body>
+</html>
