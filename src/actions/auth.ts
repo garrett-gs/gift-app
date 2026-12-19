@@ -6,6 +6,14 @@ import { headers } from "next/headers";
 import { signUpSchema, signInSchema, resetPasswordSchema } from "@/lib/validators/auth";
 import type { ActionResult } from "@/lib/types";
 
+async function requestOrigin(): Promise<string> {
+  const h = await headers();
+  return (
+    h.get("origin") ||
+    (h.get("host") ? `https://${h.get("host")}` : "https://give-a-gift.app")
+  );
+}
+
 // Only allow same-site relative paths ("/invite/abc"), never "//evil.com".
 function safeNext(value: unknown): string | null {
   return typeof value === "string" && value.startsWith("/") && !value.startsWith("//")
@@ -30,10 +38,7 @@ export async function signUp(
   // After confirming their email, send them back to where they started
   // (e.g. the invite they were accepting) instead of the dashboard.
   const next = safeNext(formData.get("next")) || "/dashboard";
-  const h = await headers();
-  const origin =
-    h.get("origin") ||
-    (h.get("host") ? `https://${h.get("host")}` : "https://give-a-gift.app");
+  const origin = await requestOrigin();
 
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signUp({
@@ -89,15 +94,36 @@ export async function resetPassword(formData: FormData): Promise<ActionResult> {
     return { success: false, error: parsed.error.issues[0].message };
   }
 
+  // The emailed link signs them in, then lands on the "choose a new
+  // password" screen. (This runs on the server, so there's no window.origin.)
+  const origin = await requestOrigin();
   const supabase = await createClient();
   const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
-    redirectTo: `${process.env.NEXT_PUBLIC_SUPABASE_URL ? "" : ""}${typeof window !== "undefined" ? window.location.origin : ""}/auth/callback?next=/settings`,
+    redirectTo: `${origin}/auth/callback?next=/reset-password`,
   });
 
   if (error) {
     return { success: false, error: error.message };
   }
 
+  return { success: true, data: undefined };
+}
+
+export async function updatePassword(formData: FormData): Promise<ActionResult> {
+  const password = String(formData.get("password") || "");
+  const confirm = String(formData.get("confirm") || "");
+  if (password.length < 6) {
+    return { success: false, error: "Password must be at least 6 characters" };
+  }
+  if (password !== confirm) {
+    return { success: false, error: "Passwords don't match" };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) {
+    return { success: false, error: error.message };
+  }
   return { success: true, data: undefined };
 }
 

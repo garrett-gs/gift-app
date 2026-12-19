@@ -198,6 +198,12 @@ export default async function SettingsPage() {
       <div className="mt-8 space-y-3">
         <h2 className="text-lg font-semibold">Security</h2>
         <BiometricToggle />
+        <Link
+          href="/reset-password"
+          className={cn(buttonVariants({ variant: "outline" }), "w-full justify-center")}
+        >
+          Change password
+        </Link>
       </div>
 
       {/* Collapsible Edit Profile */}

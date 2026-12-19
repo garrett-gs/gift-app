@@ -80,6 +80,25 @@ export function ForgotPasswordForm() {
             {pending ? "Sending..." : "Send reset link"}
           </Button>
         </form>
+        <details className="mt-4 rounded-lg border px-3 py-2 text-sm">
+          <summary className="cursor-pointer font-medium">
+            Not sure which email you used?
+          </summary>
+          <ul className="mt-2 list-disc space-y-1.5 pl-5 text-muted-foreground">
+            <li>
+              Search each of your inboxes for <strong>&ldquo;GIFT&rdquo;</strong>. Your
+              sign-up confirmation email will be in the one you used.
+            </li>
+            <li>
+              Try sending a reset link to each email you use. Only the one with a
+              GIFT account will get it.
+            </li>
+            <li>
+              Still stuck? Ask the person who invited you to GIFT. They can look up
+              which email your account is under.
+            </li>
+          </ul>
+        </details>
         <p className="mt-4 text-center text-sm text-muted-foreground">
           Remember your password?{" "}
           <Link href="/login" className="text-primary underline-offset-4 hover:underline">
