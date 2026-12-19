@@ -88,6 +88,22 @@ export function SignUpForm({ redirectTo }: { redirectTo?: string }) {
             />
           </div>
           <div className="space-y-2">
+            <Label htmlFor="phone">
+              Mobile number <span className="font-normal text-muted-foreground">(optional)</span>
+            </Label>
+            <Input
+              id="phone"
+              name="phone"
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
+              placeholder="(555) 123-4567"
+            />
+            <p className="text-xs text-muted-foreground">
+              Lets family find you from their phone contacts. Never shown to anyone.
+            </p>
+          </div>
+          <div className="space-y-2">
             <Label htmlFor="password">Password</Label>
             <Input
               id="password"

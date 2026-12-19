@@ -58,6 +58,8 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
+	<key>NSContactsUsageDescription</key>
+	<string>GIFT checks your contacts' phone numbers and emails to show which friends and family are already on GIFT, so you can follow their gift lists.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>GIFT uses the camera to scan barcodes and take photos of items for your registry.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

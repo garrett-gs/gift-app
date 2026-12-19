@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Search, Users, ContactRound, Loader2, Send, Check, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -37,6 +37,42 @@ export function FindFriends() {
 
   const hasContactPicker =
     typeof window !== "undefined" && "contacts" in navigator;
+  // iPhone app: read the address book through the native Contacts plugin
+  // (iOS has no web Contact Picker). Only present once the app is rebuilt.
+  const [hasNativeContacts, setHasNativeContacts] = useState(false);
+  useEffect(() => {
+    import("@capacitor/core").then(({ Capacitor }) => {
+      setHasNativeContacts(
+        Capacitor.isNativePlatform() && Capacitor.isPluginAvailable("Contacts")
+      );
+    });
+  }, []);
+
+  async function handleNativeContacts() {
+    setError(null);
+    try {
+      const { Contacts } = await import("@capacitor-community/contacts");
+      const perm = await Contacts.requestPermissions();
+      if (perm.contacts !== "granted" && perm.contacts !== "limited") {
+        setError(
+          "GIFT needs access to your contacts. Turn it on in Settings → GIFT → Contacts."
+        );
+        return;
+      }
+      const { contacts } = await Contacts.getContacts({
+        projection: { phones: true, emails: true },
+      });
+      const payload = contacts
+        .map((c) => ({
+          emails: (c.emails || []).map((e) => e.address || "").filter(Boolean),
+          phones: (c.phones || []).map((p) => p.number || "").filter(Boolean),
+        }))
+        .filter((c) => c.emails.length > 0 || c.phones.length > 0);
+      if (payload.length > 0) await syncContacts(payload);
+    } catch {
+      setError("Couldn't read your contacts. Please try again.");
+    }
+  }
 
   async function syncContacts(
     contacts: { emails: string[]; phones: string[] }[]
@@ -151,12 +187,12 @@ export function FindFriends() {
 
   return (
     <div className="space-y-6">
-      {/* Sync contacts — Android gets one-tap, everyone gets manual */}
+      {/* Sync contacts — iPhone app and Android get one-tap, everyone gets manual */}
       <div className="space-y-3">
-        {hasContactPicker && (
+        {(hasNativeContacts || hasContactPicker) && (
           <Button
             className="w-full gap-2 h-12 text-base"
-            onClick={handleContactPicker}
+            onClick={hasNativeContacts ? handleNativeContacts : handleContactPicker}
             disabled={syncing}
           >
             <ContactRound className="h-5 w-5" />
@@ -166,7 +202,7 @@ export function FindFriends() {
 
         <div className="space-y-2">
           <Label>
-            {hasContactPicker
+            {hasNativeContacts || hasContactPicker
               ? "Or search by email / phone number"
               : "Find friends by email or phone number"}
           </Label>
@@ -177,7 +213,7 @@ export function FindFriends() {
             rows={3}
           />
           <Button
-            variant={hasContactPicker ? "outline" : "default"}
+            variant={hasNativeContacts || hasContactPicker ? "outline" : "default"}
             className="w-full gap-2"
             onClick={handleManualSearch}
             disabled={syncing}

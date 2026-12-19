@@ -3,6 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
+import { normalizePhone } from "@/lib/parse-vcf";
 import { signUpSchema, signInSchema, resetPasswordSchema } from "@/lib/validators/auth";
 import type { ActionResult } from "@/lib/types";
 
@@ -47,6 +48,9 @@ export async function signUp(
     options: {
       data: {
         display_name: parsed.data.displayName,
+        // Saved to the profile by the handle_new_user trigger, so friends
+        // can find them from their phone contacts.
+        phone: normalizePhone(String(formData.get("phone") || "")),
       },
       emailRedirectTo: `${origin}/auth/callback?next=${encodeURIComponent(next)}`,
     },

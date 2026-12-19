@@ -12,6 +12,7 @@ import { ImageUpload } from "@/components/items/image-upload";
 import { createClient } from "@/lib/supabase/client";
 import { formatPhone } from "@/lib/utils";
 import type { Profile } from "@/lib/types";
+import { normalizePhone } from "@/lib/parse-vcf";
 
 interface SpecialOccasion {
   name: string;
@@ -72,7 +73,7 @@ export function ProfileEditor({ profile }: { profile: Profile }) {
       .update({
         display_name: displayName,
         avatar_url: avatarUrl || null,
-        phone: phone || null,
+        phone: phone ? normalizePhone(phone) : null,
         birthday: birthday || null,
         anniversary: anniversary || null,
         special_occasions: JSON.parse(JSON.stringify(validOccasions)),
