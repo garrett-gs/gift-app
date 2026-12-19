@@ -109,6 +109,8 @@ export interface Database {
           currency: string;
           url: string | null;
           image_url: string | null;
+          image_urls: string[];
+          kind: string;
           priority: number;
           notes: string | null;
           quantity_desired: number;
@@ -132,6 +134,8 @@ export interface Database {
           currency?: string;
           url?: string | null;
           image_url?: string | null;
+          image_urls?: string[];
+          kind?: string;
           priority?: number;
           notes?: string | null;
           quantity_desired?: number;
@@ -153,6 +157,8 @@ export interface Database {
           currency?: string;
           url?: string | null;
           image_url?: string | null;
+          image_urls?: string[];
+          kind?: string;
           priority?: number;
           notes?: string | null;
           quantity_desired?: number;

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Pencil, Calendar, Gift, Heart } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getPeople } from "@/lib/people";
+import { requestsEnabled } from "@/lib/requests";
 import { getFavoriteIds } from "@/lib/favorites";
 import { FavoriteButton } from "@/components/registry/favorite-button";
 import { setFavorite } from "@/actions/favorites";
@@ -16,7 +17,7 @@ import { OCCASION_TYPES } from "@/lib/constants";
 import { buttonVariants } from "@/lib/button-variants";
 import { cn } from "@/lib/utils";
 import type { Metadata } from "next";
-import type { Purchase, Person } from "@/lib/types";
+import type { Purchase, Person, RegistryItem } from "@/lib/types";
 
 type Props = {
   params: Promise<{ slug: string }>;
@@ -105,6 +106,13 @@ export default async function RegistryDetailPage({ params }: Props) {
     ownerName = ownerProfile?.display_name || "Someone";
   }
 
+  const allowRequests = isOwner && (await requestsEnabled(supabase));
+  const isRequest = (i: RegistryItem) => i.kind === "idea" || i.kind === "gift_card";
+  const sections = [
+    { title: "Requests", items: (items || []).filter(isRequest) },
+    { title: "Items", items: (items || []).filter((i) => !isRequest(i)) },
+  ].filter((section) => section.items.length > 0);
+
   const occasionLabel = OCCASION_TYPES.find(
     (o) => o.value === registry.occasion
   )?.label;
@@ -165,7 +173,7 @@ export default async function RegistryDetailPage({ params }: Props) {
 
         {isOwner && (
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            <AddItemDialog registryId={registry.id} />
+            <AddItemDialog registryId={registry.id} allowRequests={allowRequests} />
             <QuickShareButton registryId={registry.id} registryTitle={registry.title} />
             <Link
               href={`/registries/${slug}/edit`}
@@ -203,20 +211,29 @@ export default async function RegistryDetailPage({ params }: Props) {
       </div>
 
       {/* Floating add button — adds straight to this registry */}
-      {isOwner && <AddItemDialog registryId={registry.id} floating />}
+      {isOwner && <AddItemDialog registryId={registry.id} allowRequests={allowRequests} floating />}
 
       {/* Items */}
       <div className="mt-8">
         {items && items.length > 0 ? (
-          <ItemGrid
-            items={items}
-            registrySlug={slug}
-            isOwner={isOwner}
-            isSubscriber={isSubscriber}
-            currentUserId={user?.id}
-            purchases={purchases}
-            purchaserProfiles={purchaserProfiles}
-          />
+          <div className="space-y-8">
+            {sections.map((section) => (
+              <section key={section.title}>
+                {(sections.length > 1 || section.title === "Requests") && (
+                  <h2 className="mb-3 text-lg font-semibold">{section.title}</h2>
+                )}
+                <ItemGrid
+                  items={section.items}
+                  registrySlug={slug}
+                  isOwner={isOwner}
+                  isSubscriber={isSubscriber}
+                  currentUserId={user?.id}
+                  purchases={purchases}
+                  purchaserProfiles={purchaserProfiles}
+                />
+              </section>
+            ))}
+          </div>
         ) : (
           <EmptyState
             icon={<Gift className="h-12 w-12" />}
@@ -227,7 +244,7 @@ export default async function RegistryDetailPage({ params }: Props) {
                 : "This registry doesn't have any items yet."
             }
             action={
-              isOwner ? <AddItemDialog registryId={registry.id} /> : undefined
+              isOwner ? <AddItemDialog registryId={registry.id} allowRequests={allowRequests} /> : undefined
             }
           />
         )}

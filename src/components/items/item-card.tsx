@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { ExternalLink, MapPin, GiftIcon, Loader2, ShoppingBag } from "lucide-react";
+import { CreditCard, ExternalLink, Lightbulb, MapPin, GiftIcon, Loader2, ShoppingBag } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { PRIORITY_LABELS, PRIORITY_COLORS } from "@/lib/constants";
 import { PurchaseButton } from "@/components/items/purchase-button";
+import { IdeaPhotos } from "@/components/items/idea-photos";
 import { PurchaseBadge } from "@/components/items/purchase-badge";
 import { markReceived } from "@/actions/items";
 import type { RegistryItem, Purchase, Person } from "@/lib/types";
@@ -62,6 +63,9 @@ export function ItemCard({
 }: ItemCardProps) {
   const [receiving, setReceiving] = useState(false);
   const [received, setReceived] = useState(false);
+  const isIdea = item.kind === "idea";
+  const isGiftCard = item.kind === "gift_card";
+  const ideaImages = isIdea ? item.image_urls || [] : [];
   const itemPurchases = purchases.filter((p) => p.item_id === item.id);
   const totalPurchased = itemPurchases.reduce((sum, p) => sum + p.quantity, 0);
   const fullyPurchased = totalPurchased >= item.quantity_desired;
@@ -96,7 +100,8 @@ export function ItemCard({
       role={onTap ? "button" : undefined}
       tabIndex={onTap ? 0 : undefined}
     >
-      {item.image_url && (
+      {ideaImages.length > 0 && <IdeaPhotos images={ideaImages} name={item.name} />}
+      {item.image_url && ideaImages.length === 0 && (
         item.url && !isOwner ? (
           <a
             href={item.url}
@@ -122,13 +127,20 @@ export function ItemCard({
       <div className="p-4">
         <div className="flex items-start justify-between gap-2">
           <h3 className="font-semibold leading-tight">{item.name}</h3>
-          <Badge className={PRIORITY_COLORS[item.priority] || ""} variant="secondary">
-            {PRIORITY_LABELS[item.priority]}
-          </Badge>
+          {isIdea || isGiftCard ? (
+            <Badge variant="secondary" className="gap-1">
+              {isIdea ? <Lightbulb className="h-3 w-3" /> : <CreditCard className="h-3 w-3" />}
+              {isIdea ? "Idea" : "Gift card"}
+            </Badge>
+          ) : (
+            <Badge className={PRIORITY_COLORS[item.priority] || ""} variant="secondary">
+              {PRIORITY_LABELS[item.priority]}
+            </Badge>
+          )}
         </div>
 
         {item.description && (
-          <p className="mt-2 text-sm text-muted-foreground line-clamp-2">
+          <p className={`mt-2 text-sm text-muted-foreground ${isIdea || isGiftCard ? "whitespace-pre-line" : "line-clamp-2"}`}>
             {item.description}
           </p>
         )}
@@ -149,11 +161,14 @@ export function ItemCard({
               </span>
             ) : (
               <span className="text-sm font-medium">
-                ${Number(item.price).toFixed(2)}
+                {isIdea && "Around "}${Number(item.price).toFixed(2)}
               </span>
             )
           )}
-          {item.quantity_desired > 1 && (
+          {isGiftCard && item.price == null && (
+            <span className="text-sm font-medium">Any amount</span>
+          )}
+          {item.quantity_desired > 1 && !isGiftCard && (
             <span className="text-xs text-muted-foreground">
               Qty: {isOwner ? item.quantity_desired : `${totalPurchased}/${item.quantity_desired}`}
             </span>
@@ -188,6 +203,7 @@ export function ItemCard({
             >
               {!isOwner ? <ShoppingBag className="h-4 w-4" /> : <ExternalLink className="h-4 w-4" />}
               {(() => {
+                if (isIdea) return "See an example";
                 const store = storeName(item.url);
                 if (!isOwner) return store ? `Buy at ${store}` : "Buy online";
                 return store ? `View at ${store}` : "View product";

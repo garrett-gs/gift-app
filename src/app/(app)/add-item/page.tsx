@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { QuickAddItem } from "@/components/items/quick-add-item";
+import { requestsEnabled } from "@/lib/requests";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -24,6 +25,8 @@ export default async function AddItemPage({ searchParams }: Props) {
     .eq("owner_id", user!.id)
     .order("created_at", { ascending: false });
 
+  const allowRequests = await requestsEnabled(supabase);
+
   // Extract URL from shared text if not in url param
   let sharedUrl = params.url || "";
   if (!sharedUrl && params.text) {
@@ -42,6 +45,7 @@ export default async function AddItemPage({ searchParams }: Props) {
           registries={registries || []}
           sharedUrl={sharedUrl}
           sharedTitle={params.title || ""}
+          allowRequests={allowRequests}
         />
       </div>
     </div>

@@ -15,7 +15,10 @@ import {
 } from "@/components/ui/select";
 import { ImageUpload } from "@/components/items/image-upload";
 import { BarcodeScanner } from "@/components/items/barcode-scanner";
+import { KindPicker, type ItemKind } from "@/components/items/kind-picker";
+import { RequestForm } from "@/components/items/request-form";
 import { addItem } from "@/actions/items";
+import { addRequest } from "@/actions/requests";
 
 interface QuickAddItemProps {
   registries: {
@@ -26,12 +29,14 @@ interface QuickAddItemProps {
   }[];
   sharedUrl: string;
   sharedTitle: string;
+  allowRequests?: boolean;
 }
 
 export function QuickAddItem({
   registries,
   sharedUrl,
   sharedTitle,
+  allowRequests = false,
 }: QuickAddItemProps) {
   const [name, setName] = useState(sharedTitle);
   const [price, setPrice] = useState("");
@@ -39,6 +44,7 @@ export function QuickAddItem({
   const [url, setUrl] = useState(sharedUrl);
   const [imageUrl, setImageUrl] = useState("");
   const [registryId, setRegistryId] = useState(registries[0]?.id || "");
+  const [kind, setKind] = useState<ItemKind>("item");
   const [pending, setPending] = useState(false);
   const [fetching, setFetching] = useState(false);
   const [scrapeFailed, setScrapeFailed] = useState(false);
@@ -78,6 +84,14 @@ export function QuickAddItem({
     if (!gotSomething) setScrapeFailed(true);
   }
 
+  function showAdded() {
+    setAdded(true);
+    const reg = registries.find((r) => r.id === registryId);
+    setTimeout(() => {
+      router.push(`/registries/${reg?.slug || ""}`);
+    }, 1500);
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!registryId) {
@@ -108,11 +122,7 @@ export function QuickAddItem({
     setPending(false);
 
     if (result.success) {
-      setAdded(true);
-      const reg = registries.find((r) => r.id === registryId);
-      setTimeout(() => {
-        router.push(`/registries/${reg?.slug || ""}`);
-      }, 1500);
+      showAdded();
     } else {
       setError(result.error);
     }
@@ -147,24 +157,44 @@ export function QuickAddItem({
     );
   }
 
+  const registrySelect = (
+    <div className="space-y-2">
+      <Label>Add to</Label>
+      <Select value={registryId} onValueChange={(val) => setRegistryId(val || registryId)}>
+        <SelectTrigger>
+          <SelectValue placeholder="Select registry" />
+        </SelectTrigger>
+        <SelectContent>
+          {registries.map((reg) => (
+            <SelectItem key={reg.id} value={reg.id}>
+              {reg.title}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+
+  if (kind !== "item") {
+    return (
+      <div className="space-y-4">
+        <KindPicker value={kind} onChange={setKind} />
+        {registrySelect}
+        <RequestForm
+          key={kind}
+          kind={kind}
+          save={(input) => addRequest(registryId, input)}
+          submitLabel={kind === "idea" ? "Add Idea" : "Add Gift Card"}
+          onSuccess={showAdded}
+        />
+      </div>
+    );
+  }
+
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      {/* Which registry */}
-      <div className="space-y-2">
-        <Label>Add to</Label>
-        <Select value={registryId} onValueChange={(val) => setRegistryId(val || registryId)}>
-          <SelectTrigger>
-            <SelectValue placeholder="Select registry" />
-          </SelectTrigger>
-          <SelectContent>
-            {registries.map((reg) => (
-              <SelectItem key={reg.id} value={reg.id}>
-                {reg.title}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+      {allowRequests && !sharedUrl && <KindPicker value={kind} onChange={setKind} />}
+      {registrySelect}
 
       {/* Scan a barcode (in a store) — not needed when a link was shared in */}
       {!sharedUrl && (

@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { TopNav } from "@/components/layout/top-nav";
 import { DeepLinkHandler } from "@/components/layout/deep-link-handler";
+import { RefreshOnReturn } from "@/components/layout/refresh-on-return";
 import { BiometricGate } from "@/components/auth/biometric-gate";
 import { ShareCredentialsSync } from "@/components/auth/share-credentials-sync";
 import { AddItemFab } from "@/components/layout/add-item-fab";
@@ -30,6 +31,7 @@ export default async function AppLayout({
     <BiometricGate>
       <div className="app-shell flex min-h-dvh">
         <DeepLinkHandler />
+        <RefreshOnReturn />
         <ShareCredentialsSync />
         <AppSidebar />
         <div className="flex min-w-0 flex-1 flex-col">
