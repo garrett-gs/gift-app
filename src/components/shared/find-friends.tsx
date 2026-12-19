@@ -11,6 +11,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { subscribe } from "@/actions/subscriptions";
 import Link from "next/link";
+import { NameSearch } from "@/components/shared/name-search";
 
 interface FoundFriend {
   id: string;
@@ -187,6 +188,8 @@ export function FindFriends() {
 
   return (
     <div className="space-y-6">
+      <NameSearch />
+
       {/* Sync contacts — iPhone app and Android get one-tap, everyone gets manual */}
       <div className="space-y-3">
         {(hasNativeContacts || hasContactPicker) && (

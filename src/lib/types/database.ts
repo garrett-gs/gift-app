@@ -344,6 +344,17 @@ export interface Database {
           matched_phone: string | null;
         }[];
       };
+      search_people: {
+        Args: { p_query: string };
+        Returns: {
+          id: string;
+          display_name: string;
+          avatar_url: string | null;
+          phone_last4: string | null;
+          list_titles: string | null;
+          connection: "you_follow" | "follows_you" | "shared" | null;
+        }[];
+      };
       get_invitation: {
         Args: { p_token: string };
         Returns: Json;
