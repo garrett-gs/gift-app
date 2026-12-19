@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getPeople } from "@/lib/people";
 import { getFavoriteIds } from "@/lib/favorites";
 import { FavoriteButton } from "@/components/registry/favorite-button";
+import { setFavorite } from "@/actions/favorites";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/shared/empty-state";
 import { AddItemDialog } from "@/components/items/add-item-dialog";
@@ -130,8 +131,8 @@ export default async function RegistryDetailPage({ params }: Props) {
           )}
           {favoriteIds && (
             <FavoriteButton
-              registryId={registry.id}
-              registryTitle={registry.title}
+              label={registry.title}
+              save={setFavorite.bind(null, registry.id)}
               initialFavorite={favoriteIds.includes(registry.id)}
               className="ml-auto"
             />

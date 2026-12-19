@@ -3,39 +3,43 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Heart } from "lucide-react";
-import { setFavorite } from "@/actions/favorites";
 import { cn } from "@/lib/utils";
+import type { ActionResult } from "@/lib/types";
 
 interface FavoriteButtonProps {
-  registryId: string;
-  registryTitle: string;
+  label: string;
+  save: (favorite: boolean) => Promise<ActionResult>;
   initialFavorite: boolean;
   className?: string;
 }
 
 export function FavoriteButton({
-  registryId,
-  registryTitle,
+  label,
+  save,
   initialFavorite,
   className,
 }: FavoriteButtonProps) {
   const [favorite, setFavoriteState] = useState(initialFavorite);
   const [pending, setPending] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
   const router = useRouter();
 
   async function toggle() {
     const next = !favorite;
     setFavoriteState(next);
-    setFailed(false);
+    setFailed(null);
     setPending(true);
     try {
-      const result = await setFavorite(registryId, next);
-      if (!result.success) throw new Error(result.error);
-      router.refresh();
+      const result = await save(next);
+      if (result.success) {
+        router.refresh();
+      } else {
+        setFavoriteState(!next);
+        setFailed(result.error);
+      }
     } catch {
       setFavoriteState(!next);
-      setFailed(true);
+      setFailed("Didn't save");
     } finally {
       setPending(false);
     }
@@ -45,7 +49,7 @@ export function FavoriteButton({
     <span className={cn("inline-flex shrink-0 items-center gap-1", className)}>
       {failed && (
         <span role="alert" className="text-xs text-destructive">
-          Didn&apos;t save
+          {failed}
         </span>
       )}
       <button
@@ -53,7 +57,7 @@ export function FavoriteButton({
         onClick={toggle}
         disabled={pending}
         aria-pressed={favorite}
-        aria-label={`${favorite ? "Remove" : "Add"} ${registryTitle} ${favorite ? "from" : "to"} favorites`}
+        aria-label={`${favorite ? "Remove" : "Add"} ${label} ${favorite ? "from" : "to"} favorites`}
         className="flex h-11 w-11 items-center justify-center rounded-full transition-colors hover:bg-muted"
       >
         <Heart

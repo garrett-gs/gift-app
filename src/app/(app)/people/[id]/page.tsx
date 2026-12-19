@@ -3,8 +3,9 @@ import { notFound } from "next/navigation";
 import { Gift, Calendar, Cake, Heart, ThumbsDown, ChevronRight, ArrowLeft } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getPeople } from "@/lib/people";
-import { getFavoriteIds } from "@/lib/favorites";
+import { getFavoriteIds, getFavoritePeopleIds } from "@/lib/favorites";
 import { FavoriteButton } from "@/components/registry/favorite-button";
+import { setFavorite, setFavoritePerson } from "@/actions/favorites";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -70,6 +71,9 @@ export default async function PersonProfilePage({ params }: Props) {
   const favoriteIds =
     user!.id === id ? null : await getFavoriteIds(supabase, user!.id);
 
+  const favoritePeopleIds =
+    user!.id === id ? null : await getFavoritePeopleIds(supabase, user!.id);
+
   const subscribedIds = new Set(
     (mySubscriptions || []).map((s) => s.registry_id)
   );
@@ -112,7 +116,15 @@ export default async function PersonProfilePage({ params }: Props) {
       </Link>
 
       {/* Profile Card */}
-      <Card className="overflow-hidden">
+      <Card className="relative overflow-hidden">
+        {favoritePeopleIds && isFollowingAny && (
+          <FavoriteButton
+            label={profile.display_name}
+            save={setFavoritePerson.bind(null, id)}
+            initialFavorite={favoritePeopleIds.includes(id)}
+            className="absolute right-3 top-3 z-10"
+          />
+        )}
         <CardContent className="p-6">
           <div className="flex flex-col items-center text-center sm:flex-row sm:items-start sm:text-left sm:gap-5">
             <Avatar className="h-32 w-32 border-4 shadow-md sm:h-36 sm:w-36">
@@ -224,8 +236,8 @@ export default async function PersonProfilePage({ params }: Props) {
                   </Link>
                   {favoriteIds && (
                     <FavoriteButton
-                      registryId={reg.id}
-                      registryTitle={reg.title}
+                      label={reg.title}
+                      save={setFavorite.bind(null, reg.id)}
                       initialFavorite={favoriteIds.includes(reg.id)}
                       className="pr-2"
                     />

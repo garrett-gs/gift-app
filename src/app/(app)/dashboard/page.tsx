@@ -2,11 +2,9 @@ import Link from "next/link";
 import { Plus, Gift, Heart } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getPeople } from "@/lib/people";
-import { getFavoriteIds } from "@/lib/favorites";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { EmptyState } from "@/components/shared/empty-state";
-import { buttonVariants } from "@/lib/button-variants";
-import { cn } from "@/lib/utils";
+import { getFavoriteIds, getFavoritePeopleIds } from "@/lib/favorites";
+import { getWhatsNew } from "@/lib/whats-new";
+import { PeopleCircles } from "@/components/home/people-circles";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -43,101 +41,34 @@ export default async function DashboardPage() {
     )
   );
 
-  // Get registries I'm subscribed to
-  const { data: mySubscriptions } = await supabase
-    .from("subscriptions")
-    .select("registry_id")
-    .eq("subscriber_id", user!.id);
-
-  const subscribedRegistryIds = (mySubscriptions || []).map(
-    (s) => s.registry_id
-  );
-
-  // Items added to subscribed registries in the last 30 days
-  interface FeedItem {
-    id: string;
-    name: string;
-    image_url: string | null;
-    created_at: string;
-    registry_id: string;
-  }
-
-  interface FeedRegistry {
-    id: string;
-    title: string;
-    slug: string;
-    owner_id: string;
-  }
-
-  interface FeedProfile {
-    id: string;
-    display_name: string;
-    avatar_url: string | null;
-  }
-
-  let feedItems: FeedItem[] = [];
-  let feedRegistries: FeedRegistry[] = [];
-  let feedProfiles: FeedProfile[] = [];
-
-  if (subscribedRegistryIds.length > 0) {
-    const since = new Date();
-    since.setDate(since.getDate() - 30);
-    const { data: recentItems } = await supabase
-      .from("registry_items")
-      .select("id, name, image_url, created_at, registry_id")
-      .in("registry_id", subscribedRegistryIds)
-      .eq("is_archived", false)
-      .gte("created_at", since.toISOString())
-      .order("created_at", { ascending: false })
-      .limit(1000);
-
-    feedItems = recentItems || [];
-
-    if (feedItems.length > 0) {
-      const regIds = [...new Set(feedItems.map((i) => i.registry_id))];
-      const { data: regs } = await supabase
-        .from("registries")
-        .select("id, title, slug, owner_id")
-        .in("id", regIds);
-      feedRegistries = regs || [];
-
-      const ownerIds = [...new Set(feedRegistries.map((r) => r.owner_id))];
-      feedProfiles = await getPeople(supabase, ownerIds);
-    }
-  }
-
-  // Build lookup maps
-  const regMap = new Map(feedRegistries.map((r) => [r.id, r]));
-  const profileMap = new Map(feedProfiles.map((p) => [p.id, p]));
-
-  // One line per registry, most recently added-to first (items are newest first)
-  const itemsByRegistry = new Map<string, FeedItem[]>();
-  for (const item of feedItems) {
-    const group = itemsByRegistry.get(item.registry_id);
-    if (group) group.push(item);
-    else itemsByRegistry.set(item.registry_id, [item]);
-  }
-  const updates = [...itemsByRegistry].slice(0, 20);
-
-  function timeAgo(dateStr: string) {
-    const now = new Date();
-    const date = new Date(dateStr);
-    const diffMs = now.getTime() - date.getTime();
-    const diffMins = Math.floor(diffMs / 60000);
-    if (diffMins < 1) return "Just now";
-    if (diffMins < 60) return `${diffMins}m ago`;
-    const diffHours = Math.floor(diffMins / 60);
-    if (diffHours < 24) return `${diffHours}h ago`;
-    const diffDays = Math.floor(diffHours / 24);
-    if (diffDays === 1) return "Yesterday";
-    if (diffDays < 7) return `${diffDays}d ago`;
-    return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-  }
+  const [updates, favoritePeopleIds] = await Promise.all([
+    getWhatsNew(supabase, user!.id),
+    getFavoritePeopleIds(supabase, user!.id),
+  ]);
 
   return (
     <div className="mx-auto max-w-3xl">
-      {/* Registry Carousel */}
+      {/* What's New */}
       <div>
+        <div className="mb-4 flex items-center justify-between">
+          <h1 className="text-lg font-semibold">What&apos;s New</h1>
+          <Link
+            href="/subscriptions"
+            className="text-xs text-muted-foreground hover:text-foreground"
+          >
+            See everyone
+          </Link>
+        </div>
+        <PeopleCircles updates={updates} favoriteIds={favoritePeopleIds || []} />
+        {favoritePeopleIds?.length === 0 && updates.length > 0 && (
+          <p className="mt-4 text-center text-xs text-muted-foreground">
+            Tap the heart on someone&apos;s page to keep them here. You can pick six.
+          </p>
+        )}
+      </div>
+
+      {/* Registry Carousel */}
+      <div className="mt-8">
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-lg font-semibold">My Registries</h2>
           <Link
@@ -203,7 +134,7 @@ export default async function DashboardPage() {
       {/* Hearted registries */}
       {favoriteIds && (
         <div className="mt-8">
-          <h2 className="mb-3 text-lg font-semibold">Favorites</h2>
+          <h2 className="mb-3 text-lg font-semibold">Favorite Registries</h2>
           {favorites.length > 0 ? (
             <div className="flex gap-3 overflow-x-auto pb-2 -mx-4 px-4 scrollbar-hide">
               {favorites.map((reg) => {
@@ -247,88 +178,6 @@ export default async function DashboardPage() {
           )}
         </div>
       )}
-
-      {/* Activity Feed */}
-      <div className="mt-8">
-        <h2 className="text-lg font-semibold mb-4">What&apos;s New</h2>
-
-        {updates.length > 0 ? (
-          <div className="space-y-3">
-            {updates.map(([registryId, items]) => {
-              const reg = regMap.get(registryId);
-              const image = items.find((i) => i.image_url)?.image_url;
-              const owner = reg ? profileMap.get(reg.owner_id) : null;
-              const ownerInitials = (owner?.display_name || "?")
-                .split(" ")
-                .map((n) => n[0])
-                .join("")
-                .toUpperCase()
-                .slice(0, 2);
-
-              return (
-                <Link
-                  key={registryId}
-                  href={`/registries/${reg?.slug || ""}`}
-                  className="flex gap-3 rounded-xl border bg-card p-3 transition-colors hover:bg-muted/50"
-                >
-                  {/* Owner avatar */}
-                  <Avatar className="h-10 w-10 shrink-0">
-                    {owner?.avatar_url && (
-                      <AvatarImage src={owner.avatar_url} alt={owner.display_name} />
-                    )}
-                    <AvatarFallback className="text-xs">{ownerInitials}</AvatarFallback>
-                  </Avatar>
-
-                  {/* Text content */}
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm">
-                      <span className="font-semibold">{owner?.display_name || "Someone"}</span>
-                      {" added "}
-                      <span className="font-semibold">
-                        {items.length === 1 ? items[0].name : `${items.length} things`}
-                      </span>
-                      {" to "}
-                      <span className="text-muted-foreground">{reg?.title || "a registry"}</span>
-                    </p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      {timeAgo(items[0].created_at)}
-                    </p>
-                  </div>
-
-                  {/* Item image */}
-                  {image && (
-                    <img
-                      src={image}
-                      alt=""
-                      className="h-14 w-14 rounded-lg object-cover shrink-0"
-                    />
-                  )}
-                </Link>
-              );
-            })}
-          </div>
-        ) : (
-          <EmptyState
-            icon={<Gift className="h-12 w-12" />}
-            title="Nothing new lately"
-            description={
-              subscribedRegistryIds.length > 0
-                ? "When people you follow add items to their registries, they'll show up here."
-                : "Follow people to see what they're adding to their wish lists."
-            }
-            action={
-              subscribedRegistryIds.length === 0 ? (
-                <Link
-                  href="/find-friends"
-                  className={cn(buttonVariants(), "gap-2")}
-                >
-                  Find People
-                </Link>
-              ) : undefined
-            }
-          />
-        )}
-      </div>
     </div>
   );
 }

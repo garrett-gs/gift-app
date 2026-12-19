@@ -13,15 +13,17 @@ const sections: { title: string; items: string[] }[] = [
       "Account: your name, email address and password. Passwords are stored in scrambled (hashed) form by our login provider.",
       "Profile, if you choose to add it: photo, phone number, birthday, anniversary, other special dates, bio, likes and dislikes.",
       "Registries: the lists and items you add, including links, prices, notes, photos and stores.",
-      "Activity: the registries you follow, the gifts you mark as bought, and invitations you send.",
+      "Activity: the registries you follow, the people and registries you heart, the gifts you mark as bought, and invitations you send.",
       "Contacts, only if you use Find Friends to sync them: the email addresses and phone numbers you provide, so we can match them with people on GIFT.",
     ],
   },
   {
     title: "Who can see it",
     items: [
-      "Other people signed in to GIFT may be able to see your profile, including your email address, phone number and special dates if you added them.",
-      "Registries and their items are visible to you and the people who follow them. If you mark a registry Public, anyone signed in to GIFT can see it.",
+      "Only you can see your full email address, full phone number, anniversary and special dates.",
+      "Your birthday, bio, likes and dislikes are visible to people you're connected with: anyone who follows one of your registries, or whose registry you follow.",
+      "Anyone signed in to GIFT can find you by name. They see your name, photo, the last 4 digits of your phone number, and the titles of your Public registries. Someone who already has your email address or phone number can also use it to find you.",
+      "Registries and their items are visible to you and the people who follow them. If you mark a registry Public, anyone signed in to GIFT can see it and follow it.",
       "When you mark a gift as bought, other followers of that registry can see it. The registry's owner is not shown who bought what.",
       "Photos you upload are stored at web addresses that anyone with the exact link can open.",
     ],
@@ -74,7 +76,7 @@ export default function PrivacyPage() {
           GIFT
         </Link>
         <h1 className="mt-6 text-3xl font-bold">Privacy Policy</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Last updated December 18, 2026</p>
+        <p className="mt-2 text-sm text-muted-foreground">Last updated December 19, 2026</p>
         <p className="mt-6 leading-relaxed">
           GIFT is a gift registry for family and friends. This page explains what
           information it keeps, who can see it, and how to have it removed.
