@@ -6,7 +6,13 @@ import { UserPlus, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { subscribe } from "@/actions/subscriptions";
 
-export function SubscribeButton({ registryId }: { registryId: string }) {
+export function SubscribeButton({
+  registryId,
+  label = "Follow this registry",
+}: {
+  registryId: string;
+  label?: string;
+}) {
   const [pending, setPending] = useState(false);
   const [followed, setFollowed] = useState(false);
   const router = useRouter();
@@ -34,7 +40,7 @@ export function SubscribeButton({ registryId }: { registryId: string }) {
   return (
     <Button onClick={handleSubscribe} disabled={pending} className="gap-2">
       <UserPlus className="h-4 w-4" />
-      {pending ? "Following..." : "Follow this registry"}
+      {pending ? "Following..." : label}
     </Button>
   );
 }

@@ -7,6 +7,7 @@ import { PRIORITY_LABELS, PRIORITY_COLORS } from "@/lib/constants";
 import { PurchaseButton } from "@/components/items/purchase-button";
 import { IdeaPhotos } from "@/components/items/idea-photos";
 import { PurchaseBadge } from "@/components/items/purchase-badge";
+import { SubscribeButton } from "@/components/invitations/subscribe-button";
 import { markReceived } from "@/actions/items";
 import type { RegistryItem, Purchase, Person } from "@/lib/types";
 
@@ -67,7 +68,10 @@ export function ItemCard({
   const isGiftCard = item.kind === "gift_card";
   const ideaImages = isIdea ? item.image_urls || [] : [];
   const itemPurchases = purchases.filter((p) => p.item_id === item.id);
-  const totalPurchased = itemPurchases.reduce((sum, p) => sum + p.quantity, 0);
+  // "Planning to buy" isn't bought yet, so it doesn't close the item
+  const totalPurchased = itemPurchases
+    .filter((p) => p.is_purchased)
+    .reduce((sum, p) => sum + p.quantity, 0);
   const fullyPurchased = totalPurchased >= item.quantity_desired;
 
   async function handleMarkReceived(e: React.MouseEvent) {
@@ -216,13 +220,14 @@ export function ItemCard({
         {!isOwner && isSubscriber && (
           <>
             <PurchaseBadge purchases={itemPurchases} profiles={purchaserProfiles} />
-            {!fullyPurchased && currentUserId && (
+            {currentUserId && (
               <div className="mt-3" onClick={(e) => e.stopPropagation()}>
                 <PurchaseButton
                   itemId={item.id}
                   registrySlug={registrySlug}
                   currentUserId={currentUserId}
                   purchases={itemPurchases}
+                  fullyPurchased={fullyPurchased}
                 />
               </div>
             )}
@@ -232,6 +237,12 @@ export function ItemCard({
               </p>
             )}
           </>
+        )}
+
+        {!isOwner && !isSubscriber && currentUserId && (
+          <div className="mt-3" onClick={(e) => e.stopPropagation()}>
+            <SubscribeButton registryId={item.registry_id} label="Follow to mark as bought" />
+          </div>
         )}
 
         {/* Mark as received — only visible to owner */}

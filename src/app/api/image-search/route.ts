@@ -83,6 +83,10 @@ export async function POST(request: Request) {
       const contentType = imgRes.headers.get("content-type") || "";
       if (contentType.startsWith("image/")) mediaType = contentType.split(";")[0];
       const buffer = await imgRes.arrayBuffer();
+      // The identifier rejects anything over 10 MB once encoded
+      if (buffer.byteLength > 7_000_000) {
+        return NextResponse.json({ found: false, error: "Photo is too large. Fill in the details yourself." });
+      }
       base64 = Buffer.from(buffer).toString("base64");
     } catch {
       return NextResponse.json({ found: false, error: "Could not load image" });

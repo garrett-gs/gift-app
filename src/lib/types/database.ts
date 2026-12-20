@@ -199,6 +199,7 @@ export interface Database {
         Update: {
           quantity?: number;
           is_purchased?: boolean;
+          is_anonymous?: boolean;
           notes?: string | null;
         };
         Relationships: [];

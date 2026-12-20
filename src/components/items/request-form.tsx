@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { createClient } from "@/lib/supabase/client";
+import { resizeImage } from "@/lib/resize-image";
 import { MAX_REQUEST_IMAGES, type RequestInput } from "@/lib/validators/request";
 import type { ActionResult, RegistryItem } from "@/lib/types";
 
@@ -49,7 +50,8 @@ export function RequestForm({ kind, item, save, submitLabel, onSuccess }: Reques
 
       const stamp = Date.now();
       const results = await Promise.all(
-        files.map(async (file, i) => {
+        files.map(async (original, i) => {
+          const file = await resizeImage(original);
           const path = `${user.id}/${stamp}-${i}.${file.name.split(".").pop()}`;
           const { data, error } = await supabase.storage
             .from("item-images")

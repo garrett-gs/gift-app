@@ -4,6 +4,7 @@ import { useState, useRef } from "react";
 import { Camera, Upload, X, ScanSearch, Loader2, RefreshCw, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
+import { resizeImage } from "@/lib/resize-image";
 
 interface ImageUploadProps {
   currentImageUrl?: string | null;
@@ -24,6 +25,7 @@ export function ImageUpload({
 }: ImageUploadProps) {
   const [preview, setPreview] = useState<string | null>(currentImageUrl || null);
   const [uploading, setUploading] = useState(false);
+  const [uploadFailed, setUploadFailed] = useState(false);
   const [identifying, setIdentifying] = useState(false);
   const [identifyResult, setIdentifyResult] = useState<string | null>(null);
   const [uploadedUrl, setUploadedUrl] = useState<string | null>(currentImageUrl || null);
@@ -31,17 +33,20 @@ export function ImageUpload({
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const original = e.target.files?.[0];
+    e.target.value = "";
+    if (!original) return;
+    setUploadFailed(false);
 
     // Show preview immediately
     const reader = new FileReader();
     reader.onload = (ev) => setPreview(ev.target?.result as string);
-    reader.readAsDataURL(file);
+    reader.readAsDataURL(original);
 
     // Upload to Supabase Storage
     setUploading(true);
     setIsAutoFilled(false);
+    const file = await resizeImage(original);
     const supabase = createClient();
     const {
       data: { user },
@@ -49,6 +54,7 @@ export function ImageUpload({
 
     if (!user) {
       setUploading(false);
+      setUploadFailed(true);
       return;
     }
 
@@ -66,6 +72,7 @@ export function ImageUpload({
 
     if (error) {
       console.error("Upload error:", error);
+      setUploadFailed(true);
       return;
     }
 
@@ -124,6 +131,7 @@ export function ImageUpload({
 
   function handleRemove() {
     setPreview(null);
+    setUploadFailed(false);
     setUploadedUrl(null);
     setIdentifyResult(null);
     setIsAutoFilled(false);
@@ -208,6 +216,14 @@ export function ImageUpload({
             {uploading ? "Uploading..." : "Take photo or upload image"}
           </p>
         </div>
+      )}
+      {uploadFailed && (
+        <p role="alert" className="mt-2 text-sm text-destructive">
+          That photo didn&apos;t upload. Check your signal and try again.
+        </p>
+      )}
+      {uploading && preview && (
+        <p className="mt-2 text-xs text-muted-foreground">Uploading photo...</p>
       )}
       <input
         ref={fileInputRef}

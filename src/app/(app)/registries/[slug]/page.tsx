@@ -205,7 +205,7 @@ export default async function RegistryDetailPage({ params }: Props) {
         {/* Subscriber confirmation */}
         {!isOwner && isSubscriber && (
           <p className="mt-3 text-xs text-green-600 font-medium">
-            You&apos;re following this registry — tap &ldquo;I&apos;ll get this&rdquo; on any item to claim it
+            You&apos;re following this registry — tap &ldquo;I bought this&rdquo; or &ldquo;Planning to buy&rdquo; so nobody doubles up
           </p>
         )}
       </div>

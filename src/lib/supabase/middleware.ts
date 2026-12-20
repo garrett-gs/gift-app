@@ -50,6 +50,7 @@ export async function updateSession(request: NextRequest) {
       request.nextUrl.pathname.startsWith("/auth/callback");
     const isPublicRoute = request.nextUrl.pathname === "/" ||
       request.nextUrl.pathname === "/privacy" ||
+      request.nextUrl.pathname === "/manifest.json" ||
       request.nextUrl.pathname.startsWith("/invite/") ||
       request.nextUrl.pathname.startsWith("/r/") ||
       request.nextUrl.pathname.startsWith("/api/") ||

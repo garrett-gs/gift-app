@@ -4,67 +4,72 @@ import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import type { ActionResult } from "@/lib/types";
 
-export async function markPurchased(
-  itemId: string,
-  registrySlug: string,
-  quantity: number = 1,
-  isAnonymous: boolean = false
-): Promise<ActionResult> {
+const SIGNED_OUT = "You've been signed out. Please log in again.";
+const NOT_SAVED = "That didn't save. Please try again.";
+
+async function currentUser() {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
+  return { supabase, user };
+}
 
-  if (!user) {
-    return { success: false, error: "Not authenticated" };
-  }
+// Marks the item as bought or planned. Works whether or not this person has
+// marked it before, so "planning" can become "bought".
+export async function markItem(
+  itemId: string,
+  registrySlug: string,
+  purchased: boolean
+): Promise<ActionResult> {
+  const { supabase, user } = await currentUser();
+  if (!user) return { success: false, error: SIGNED_OUT };
 
-  const { error } = await supabase.from("purchases").insert({
-    item_id: itemId,
-    purchaser_id: user.id,
-    quantity,
-    is_purchased: true,
-    is_anonymous: isAnonymous,
-  });
+  const { data: updated, error: updateError } = await supabase
+    .from("purchases")
+    .update({ is_purchased: purchased })
+    .eq("item_id", itemId)
+    .eq("purchaser_id", user.id)
+    .select("id");
 
-  if (error) {
-    if (error.code === "23505") {
-      return { success: false, error: "You've already marked this item" };
+  if (updateError || !updated?.length) {
+    const { error } = await supabase.from("purchases").insert({
+      item_id: itemId,
+      purchaser_id: user.id,
+      quantity: 1,
+      is_purchased: purchased,
+    });
+    if (error) {
+      console.error("[purchases] mark failed", updateError?.code, error.code, error.message);
+      return {
+        success: false,
+        // Row-level security: only followers can mark gifts
+        error: error.code === "42501" ? "Follow this registry first, then try again." : NOT_SAVED,
+      };
     }
-    return { success: false, error: error.message };
   }
 
   revalidatePath(`/registries/${registrySlug}`);
   return { success: true, data: undefined };
 }
 
-export async function markPlanningToBuy(
-  itemId: string,
+export async function setPurchaseAnonymous(
+  purchaseId: string,
   registrySlug: string,
-  isAnonymous: boolean = false
+  anonymous: boolean
 ): Promise<ActionResult> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { supabase, user } = await currentUser();
+  if (!user) return { success: false, error: SIGNED_OUT };
 
-  if (!user) {
-    return { success: false, error: "Not authenticated" };
-  }
-
-  const { error } = await supabase.from("purchases").insert({
-    item_id: itemId,
-    purchaser_id: user.id,
-    quantity: 1,
-    is_purchased: false,
-    is_anonymous: isAnonymous,
-  });
-
-  if (error) {
-    if (error.code === "23505") {
-      return { success: false, error: "You've already marked this item" };
-    }
-    return { success: false, error: error.message };
+  const { data, error } = await supabase
+    .from("purchases")
+    .update({ is_anonymous: anonymous })
+    .eq("id", purchaseId)
+    .eq("purchaser_id", user.id)
+    .select("id");
+  if (error || !data?.length) {
+    console.error("[purchases] anonymous failed", error?.code, error?.message);
+    return { success: false, error: NOT_SAVED };
   }
 
   revalidatePath(`/registries/${registrySlug}`);
@@ -75,15 +80,17 @@ export async function unmarkPurchased(
   purchaseId: string,
   registrySlug: string
 ): Promise<ActionResult> {
-  const supabase = await createClient();
+  const { supabase, user } = await currentUser();
+  if (!user) return { success: false, error: SIGNED_OUT };
 
   const { error } = await supabase
     .from("purchases")
     .delete()
-    .eq("id", purchaseId);
-
+    .eq("id", purchaseId)
+    .eq("purchaser_id", user.id);
   if (error) {
-    return { success: false, error: error.message };
+    console.error("[purchases] undo failed", error.code, error.message);
+    return { success: false, error: NOT_SAVED };
   }
 
   revalidatePath(`/registries/${registrySlug}`);
