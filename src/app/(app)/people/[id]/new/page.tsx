@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Gift } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getWhatsNew } from "@/lib/whats-new";
+import { getBoughtNews } from "@/lib/bought-news";
 import { NewItems } from "@/components/home/new-items";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { buttonVariants } from "@/lib/button-variants";
@@ -22,7 +23,10 @@ export default async function PersonNewPage({ params }: Props) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const [update] = await getWhatsNew(supabase, user!.id, id);
+  const [[update], bought] = await Promise.all([
+    getWhatsNew(supabase, user!.id, id),
+    getBoughtNews(supabase, user!.id, id),
+  ]);
   if (!update?.items.length) redirect(`/people/${id}`);
 
   const { person, items } = update;
@@ -49,6 +53,17 @@ export default async function PersonNewPage({ params }: Props) {
           <p className="text-sm text-muted-foreground">Added in the last 30 days</p>
         </div>
       </div>
+      {/* Home shows one bubble at a time, so the bought news waits here */}
+      {(bought.get(id)?.newCount || 0) > 0 && (
+        <Link
+          href={`/people/${id}/bought`}
+          className="mb-4 flex items-center gap-3 rounded-xl bg-green-700 p-3 text-sm font-semibold text-white hover:bg-green-800"
+        >
+          <Gift className="h-5 w-5 shrink-0" />
+          {bought.get(id)!.newCount} new gift{bought.get(id)!.newCount === 1 ? "" : "s"} bought for{" "}
+          {firstName}
+        </Link>
+      )}
       <NewItems key={id} personId={id} items={items} />
       <Link
         href={`/people/${id}`}

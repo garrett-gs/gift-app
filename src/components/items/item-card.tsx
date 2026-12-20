@@ -1,15 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { CreditCard, ExternalLink, Lightbulb, MapPin, GiftIcon, Loader2, ShoppingBag } from "lucide-react";
+import { Check, CreditCard, ExternalLink, Lightbulb, MapPin, GiftIcon, Loader2, ShoppingBag } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { WantMeter } from "@/components/items/want-meter";
 import { useWantLevel } from "@/components/items/use-want-level";
 import { PurchaseButton } from "@/components/items/purchase-button";
 import { IdeaPhotos } from "@/components/items/idea-photos";
-import { PurchaseBadge } from "@/components/items/purchase-badge";
+import { PurchaseBands } from "@/components/items/purchase-band";
 import { SubscribeButton } from "@/components/invitations/subscribe-button";
 import { markReceived } from "@/actions/items";
+import { boughtCount, buyerNames, purchaseTime } from "@/lib/purchase-status";
+import { timeAgo } from "@/lib/time-ago";
 import type { RegistryItem, Purchase, Person } from "@/lib/types";
 
 const STORE_NAMES: Record<string, string> = {
@@ -70,11 +72,9 @@ export function ItemCard({
   const isGiftCard = item.kind === "gift_card";
   const ideaImages = isIdea ? item.image_urls || [] : [];
   const itemPurchases = purchases.filter((p) => p.item_id === item.id);
-  // "Planning to buy" isn't bought yet, so it doesn't close the item
-  const totalPurchased = itemPurchases
-    .filter((p) => p.is_purchased)
-    .reduce((sum, p) => sum + p.quantity, 0);
+  const totalPurchased = boughtCount(item, purchases);
   const fullyPurchased = totalPurchased >= item.quantity_desired;
+  const seesPurchases = !isOwner && isSubscriber;
 
   async function handleMarkReceived(e: React.MouseEvent) {
     e.stopPropagation();
@@ -97,11 +97,55 @@ export function ItemCard({
     );
   }
 
+  // Bought: a small card in "Already taken care of"
+  if (seesPurchases && fullyPurchased) {
+    const bought = itemPurchases.filter((p) => p.is_purchased);
+    const latest = bought.map(purchaseTime).sort().pop();
+    const thumb = item.image_url || ideaImages[0];
+    return (
+      <div className="flex overflow-hidden rounded-lg border bg-card">
+        <div className="relative w-24 shrink-0 bg-muted">
+          {thumb ? (
+            <img src={thumb} alt="" className="absolute inset-0 h-full w-full object-cover" />
+          ) : (
+            <GiftIcon className="absolute left-1/2 top-[38%] h-7 w-7 -translate-x-1/2 -translate-y-1/2 text-muted-foreground" />
+          )}
+          <span className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-1 bg-green-700 py-1 text-xs font-extrabold tracking-wide text-white">
+            <Check className="h-3.5 w-3.5" strokeWidth={3} />
+            BOUGHT
+          </span>
+        </div>
+        <div className="min-w-0 flex-1 space-y-0.5 p-3">
+          <h3 className="font-semibold leading-tight">{item.name}</h3>
+          <p className="text-sm font-semibold text-green-700 dark:text-green-500">
+            {buyerNames(bought, purchaserProfiles, currentUserId)} bought{" "}
+            {item.quantity_desired > 1 ? `all ${item.quantity_desired}` : "this"}
+          </p>
+          {latest && (
+            <p className="text-xs text-muted-foreground" suppressHydrationWarning>
+              {timeAgo(latest)}
+            </p>
+          )}
+          {currentUserId && itemPurchases.some((p) => p.purchaser_id === currentUserId) && (
+            <PurchaseButton
+              itemId={item.id}
+              registrySlug={registrySlug}
+              currentUserId={currentUserId}
+              purchases={itemPurchases}
+              fullyPurchased
+              hideStatus
+            />
+          )}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       className={`overflow-hidden rounded-lg border transition-colors ${
-        fullyPurchased && !isOwner ? "bg-muted/50 opacity-75" : ""
-      } ${onTap ? "cursor-pointer active:bg-muted/50" : ""}`}
+        onTap ? "cursor-pointer active:bg-muted/50" : ""
+      }`}
       onClick={() => onTap?.({ ...item, priority: want.level })}
       role={onTap ? "button" : undefined}
       tabIndex={onTap ? 0 : undefined}
@@ -129,6 +173,15 @@ export function ItemCard({
             className="h-40 w-full object-cover"
           />
         )
+      )}
+      {seesPurchases && (
+        <PurchaseBands
+          purchases={itemPurchases}
+          profiles={purchaserProfiles}
+          currentUserId={currentUserId}
+          quantityDesired={item.quantity_desired}
+          showQuantity={item.quantity_desired > 1 && !isGiftCard}
+        />
       )}
       <div className="p-4">
         <div className="flex items-start justify-between gap-2">
@@ -220,26 +273,17 @@ export function ItemCard({
         )}
 
         {/* Purchase info — only visible to subscribers, NEVER to owner */}
-        {!isOwner && isSubscriber && (
-          <>
-            <PurchaseBadge purchases={itemPurchases} profiles={purchaserProfiles} />
-            {currentUserId && (
-              <div className="mt-3" onClick={(e) => e.stopPropagation()}>
-                <PurchaseButton
-                  itemId={item.id}
-                  registrySlug={registrySlug}
-                  currentUserId={currentUserId}
-                  purchases={itemPurchases}
-                  fullyPurchased={fullyPurchased}
-                />
-              </div>
-            )}
-            {fullyPurchased && (
-              <p className="mt-2 text-xs font-medium text-green-600">
-                Fully purchased
-              </p>
-            )}
-          </>
+        {seesPurchases && currentUserId && (
+          <div className="mt-3" onClick={(e) => e.stopPropagation()}>
+            <PurchaseButton
+              itemId={item.id}
+              registrySlug={registrySlug}
+              currentUserId={currentUserId}
+              purchases={itemPurchases}
+              fullyPurchased={fullyPurchased}
+              hideStatus
+            />
+          </div>
         )}
 
         {!isOwner && !isSubscriber && currentUserId && (

@@ -201,6 +201,7 @@ export interface Database {
           is_purchased?: boolean;
           is_anonymous?: boolean;
           notes?: string | null;
+          purchased_at?: string;
         };
         Relationships: [];
       };

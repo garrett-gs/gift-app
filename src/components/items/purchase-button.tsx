@@ -12,6 +12,8 @@ interface PurchaseButtonProps {
   purchases: Purchase[];
   // Others have already bought everything that was asked for
   fullyPurchased: boolean;
+  // The card already says who bought it
+  hideStatus?: boolean;
 }
 
 const BUTTON =
@@ -24,6 +26,7 @@ export function PurchaseButton({
   currentUserId,
   purchases,
   fullyPurchased,
+  hideStatus = false,
 }: PurchaseButtonProps) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -60,10 +63,12 @@ export function PurchaseButton({
     <div className="space-y-1">
       {mine ? (
         <>
-          <p className="flex items-center gap-1.5 text-sm font-medium text-green-700">
-            {mine.is_purchased ? <Check className="h-4 w-4" /> : <Clock className="h-4 w-4" />}
-            {mine.is_purchased ? "You bought this" : "You're planning to buy this"}
-          </p>
+          {!hideStatus && (
+            <p className="flex items-center gap-1.5 text-sm font-medium text-green-700">
+              {mine.is_purchased ? <Check className="h-4 w-4" /> : <Clock className="h-4 w-4" />}
+              {mine.is_purchased ? "You bought this" : "You're planning to buy this"}
+            </p>
+          )}
           {!mine.is_purchased && <div className="flex pt-1">{boughtButton}</div>}
           <div className="flex flex-wrap gap-x-4">
             <button

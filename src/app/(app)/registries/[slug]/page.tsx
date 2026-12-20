@@ -4,6 +4,7 @@ import { ArrowLeft, Pencil, Calendar, Gift, Heart } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getPeople } from "@/lib/people";
 import { requestsEnabled } from "@/lib/requests";
+import { countsTowardProgress, isFullyBought } from "@/lib/purchase-status";
 import { getFavoriteIds } from "@/lib/favorites";
 import { FavoriteButton } from "@/components/registry/favorite-button";
 import { setFavorite } from "@/actions/favorites";
@@ -111,10 +112,19 @@ export default async function RegistryDetailPage({ params }: Props) {
   const wanted = [...(items || [])];
   // The owner's own list stays put while they change how much they want things
   if (!isOwner) wanted.sort((a, b) => b.priority - a.priority);
+  // Family sees what's already bought at the bottom, so what's left is on top
+  const seesPurchases = !isOwner && isSubscriber;
+  const done = (i: RegistryItem) => seesPurchases && isFullyBought(i, purchases);
+  const open = wanted.filter((i) => !done(i));
+  const takenCareOf = wanted.filter(done);
   const sections = [
-    { title: "Requests", items: wanted.filter(isRequest) },
-    { title: "Items", items: wanted.filter((i) => !isRequest(i)) },
+    { title: "Requests", items: open.filter(isRequest), heading: false },
+    { title: "Items", items: open.filter((i) => !isRequest(i)), heading: false },
+    { title: `Already taken care of (${takenCareOf.length})`, items: takenCareOf, heading: true },
   ].filter((section) => section.items.length > 0);
+  const openSections = sections.filter((section) => !section.heading).length;
+  const progressTotal = seesPurchases ? wanted.filter(countsTowardProgress).length : 0;
+  const progressDone = takenCareOf.filter(countsTowardProgress).length;
 
   const occasionLabel = OCCASION_TYPES.find(
     (o) => o.value === registry.occasion
@@ -211,6 +221,33 @@ export default async function RegistryDetailPage({ params }: Props) {
             You&apos;re following this registry — tap &ldquo;I bought this&rdquo; or &ldquo;Planning to buy&rdquo; so nobody doubles up
           </p>
         )}
+
+        {/* How much is left to buy. Family only: the owner never sees it */}
+        {progressTotal > 0 && (
+          <div className="mt-4 space-y-2 rounded-xl border bg-card p-4">
+            <div className="flex items-baseline justify-between gap-2">
+              <p className="font-semibold">
+                {progressDone} of {progressTotal} gift{progressTotal === 1 ? "" : "s"} bought
+              </p>
+              <p className="text-sm text-muted-foreground">
+                {progressDone === progressTotal ? "All done!" : `${progressTotal - progressDone} left`}
+              </p>
+            </div>
+            <div
+              className="h-2.5 overflow-hidden rounded-full bg-muted"
+              role="progressbar"
+              aria-label="Gifts bought"
+              aria-valuemin={0}
+              aria-valuemax={progressTotal}
+              aria-valuenow={progressDone}
+            >
+              <div
+                className="h-full rounded-full bg-green-700"
+                style={{ width: `${(progressDone / progressTotal) * 100}%` }}
+              />
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Floating add button — adds straight to this registry */}
@@ -222,10 +259,13 @@ export default async function RegistryDetailPage({ params }: Props) {
           <div className="space-y-8">
             {sections.map((section) => (
               <section key={section.title}>
-                {(sections.length > 1 || section.title === "Requests") && (
-                  <h2 className="mb-3 text-lg font-semibold">{section.title}</h2>
+                {(section.heading || openSections > 1 || section.title === "Requests") && (
+                  <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold">
+                    {section.heading && <Gift className="h-5 w-5 text-green-700" />}
+                    {section.title}
+                  </h2>
                 )}
-                {!isOwner && section.items.length > 1 && (
+                {!isOwner && !section.heading && section.items.length > 1 && (
                   <p className="mb-3 text-sm text-muted-foreground">Most wanted first</p>
                 )}
                 <ItemGrid

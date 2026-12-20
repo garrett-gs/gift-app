@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getPeople } from "@/lib/people";
 import { getFavoriteIds, getFavoritePeopleIds } from "@/lib/favorites";
 import { getWhatsNew } from "@/lib/whats-new";
+import { getBoughtNews } from "@/lib/bought-news";
 import { PeopleCircles } from "@/components/home/people-circles";
 import type { Metadata } from "next";
 
@@ -41,10 +42,14 @@ export default async function DashboardPage() {
     )
   );
 
-  const [updates, favoritePeopleIds] = await Promise.all([
+  const [updates, favoritePeopleIds, boughtNews] = await Promise.all([
     getWhatsNew(supabase, user!.id),
     getFavoritePeopleIds(supabase, user!.id),
+    getBoughtNews(supabase, user!.id),
   ]);
+  const boughtCounts = Object.fromEntries(
+    [...boughtNews].map(([id, news]) => [id, news.newCount])
+  );
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -59,7 +64,11 @@ export default async function DashboardPage() {
             See everyone
           </Link>
         </div>
-        <PeopleCircles updates={updates} favoriteIds={favoritePeopleIds || []} />
+        <PeopleCircles
+          updates={updates}
+          favoriteIds={favoritePeopleIds || []}
+          boughtCounts={boughtCounts}
+        />
         {favoritePeopleIds?.length === 0 && updates.length > 0 && (
           <p className="mt-4 text-center text-xs text-muted-foreground">
             Tap the heart on someone&apos;s page to keep them here. You can pick six.

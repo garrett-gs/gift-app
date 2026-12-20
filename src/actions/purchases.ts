@@ -27,7 +27,8 @@ export async function markItem(
 
   const { data: updated, error: updateError } = await supabase
     .from("purchases")
-    .update({ is_purchased: purchased })
+    // Moves it back to the top of everyone's "just bought" list
+    .update({ is_purchased: purchased, purchased_at: new Date().toISOString() })
     .eq("item_id", itemId)
     .eq("purchaser_id", user.id)
     .select("id");
