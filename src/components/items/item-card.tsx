@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { CreditCard, ExternalLink, Lightbulb, MapPin, GiftIcon, Loader2, ShoppingBag } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { PRIORITY_LABELS, PRIORITY_COLORS } from "@/lib/constants";
+import { WantMeter } from "@/components/items/want-meter";
+import { useWantLevel } from "@/components/items/use-want-level";
 import { PurchaseButton } from "@/components/items/purchase-button";
 import { IdeaPhotos } from "@/components/items/idea-photos";
 import { PurchaseBadge } from "@/components/items/purchase-badge";
@@ -64,6 +65,7 @@ export function ItemCard({
 }: ItemCardProps) {
   const [receiving, setReceiving] = useState(false);
   const [received, setReceived] = useState(false);
+  const want = useWantLevel(item.id, registrySlug, item.priority);
   const isIdea = item.kind === "idea";
   const isGiftCard = item.kind === "gift_card";
   const ideaImages = isIdea ? item.image_urls || [] : [];
@@ -100,7 +102,7 @@ export function ItemCard({
       className={`overflow-hidden rounded-lg border transition-colors ${
         fullyPurchased && !isOwner ? "bg-muted/50 opacity-75" : ""
       } ${onTap ? "cursor-pointer active:bg-muted/50" : ""}`}
-      onClick={() => onTap?.(item)}
+      onClick={() => onTap?.({ ...item, priority: want.level })}
       role={onTap ? "button" : undefined}
       tabIndex={onTap ? 0 : undefined}
     >
@@ -131,14 +133,10 @@ export function ItemCard({
       <div className="p-4">
         <div className="flex items-start justify-between gap-2">
           <h3 className="font-semibold leading-tight">{item.name}</h3>
-          {isIdea || isGiftCard ? (
+          {(isIdea || isGiftCard) && (
             <Badge variant="secondary" className="gap-1">
               {isIdea ? <Lightbulb className="h-3 w-3" /> : <CreditCard className="h-3 w-3" />}
               {isIdea ? "Idea" : "Gift card"}
-            </Badge>
-          ) : (
-            <Badge className={PRIORITY_COLORS[item.priority] || ""} variant="secondary">
-              {PRIORITY_LABELS[item.priority]}
             </Badge>
           )}
         </div>
@@ -178,6 +176,13 @@ export function ItemCard({
             </span>
           )}
         </div>
+
+        {!isIdea && !isGiftCard && (
+          <div className="mt-3" onClick={isOwner ? (e) => e.stopPropagation() : undefined}>
+            <WantMeter level={want.level} onChange={isOwner ? want.change : undefined} />
+            {want.error && <p className="mt-1 text-xs text-destructive">{want.error}</p>}
+          </div>
+        )}
 
         {item.store_name && (
           <p className="mt-2 flex items-center gap-1 text-xs text-muted-foreground">

@@ -175,6 +175,31 @@ export async function updateItem(
   return { success: true, data: undefined };
 }
 
+export async function setPriority(
+  itemId: string,
+  registrySlug: string,
+  priority: number
+): Promise<ActionResult> {
+  if (!Number.isInteger(priority) || priority < 1 || priority > 5) {
+    return { success: false, error: "That isn't one of the levels." };
+  }
+  const supabase = await createClient();
+
+  const { data, error } = await supabase
+    .from("registry_items")
+    .update({ priority })
+    .eq("id", itemId)
+    .select("id");
+
+  // Nothing changes, without an error, when it isn't this person's item
+  if (error || !data?.length) {
+    return { success: false, error: "That didn't save. Please try again." };
+  }
+
+  revalidatePath(`/registries/${registrySlug}`);
+  return { success: true, data: undefined };
+}
+
 export async function markReceived(
   itemId: string,
   registrySlug: string

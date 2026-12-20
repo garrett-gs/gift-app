@@ -17,6 +17,7 @@ import {
 import { ImageUpload } from "@/components/items/image-upload";
 import { BarcodeScanner } from "@/components/items/barcode-scanner";
 import { CategoryFields } from "@/components/items/category-fields";
+import { WantMeter } from "@/components/items/want-meter";
 import { PriceFields } from "@/components/items/price-fields";
 import { KindPicker, type ItemKind } from "@/components/items/kind-picker";
 import { RequestForm } from "@/components/items/request-form";
@@ -47,6 +48,7 @@ export function QuickAddItem({
   const [prices, setPrices] = useState(NO_PRICES);
   const [details, setDetails] = useState(() => parseNotes(""));
   const [storeSizes, setStoreSizes] = useState<string[]>([]);
+  const [priority, setPriority] = useState(3);
   const [url, setUrl] = useState(sharedUrl);
   const [imageUrl, setImageUrl] = useState("");
   const [registryId, setRegistryId] = useState(registries[0]?.id || "");
@@ -123,7 +125,7 @@ export function QuickAddItem({
     formData.set("notes", buildNotes(details));
     formData.set("url", url);
     formData.set("imageUrl", imageUrl);
-    formData.set("priority", "3");
+    formData.set("priority", String(priority));
     formData.set("quantityDesired", "1");
     formData.set("currency", "USD");
 
@@ -267,6 +269,11 @@ export function QuickAddItem({
       </div>
 
       <PriceFields prices={prices} onChange={setPrices} />
+
+      <div className="space-y-1">
+        <Label>How much do you want it?</Label>
+        <WantMeter level={priority} onChange={setPriority} />
+      </div>
 
       {/* URL */}
       <div className="space-y-1">

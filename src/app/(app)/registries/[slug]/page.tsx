@@ -108,9 +108,12 @@ export default async function RegistryDetailPage({ params }: Props) {
 
   const allowRequests = isOwner && (await requestsEnabled(supabase));
   const isRequest = (i: RegistryItem) => i.kind === "idea" || i.kind === "gift_card";
+  const wanted = (items || []).filter((i) => !isRequest(i));
+  // The owner's own list stays put while they change how much they want things
+  if (!isOwner) wanted.sort((a, b) => b.priority - a.priority);
   const sections = [
     { title: "Requests", items: (items || []).filter(isRequest) },
-    { title: "Items", items: (items || []).filter((i) => !isRequest(i)) },
+    { title: "Items", items: wanted },
   ].filter((section) => section.items.length > 0);
 
   const occasionLabel = OCCASION_TYPES.find(
@@ -221,6 +224,9 @@ export default async function RegistryDetailPage({ params }: Props) {
               <section key={section.title}>
                 {(sections.length > 1 || section.title === "Requests") && (
                   <h2 className="mb-3 text-lg font-semibold">{section.title}</h2>
+                )}
+                {!isOwner && section.title === "Items" && section.items.length > 1 && (
+                  <p className="mb-3 text-sm text-muted-foreground">Most wanted first</p>
                 )}
                 <ItemGrid
                   items={section.items}

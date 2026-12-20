@@ -20,12 +20,13 @@ export const PRIORITY_LABELS: Record<number, string> = {
   5: "Must Have",
 };
 
+// Cool to hot, the more it's wanted
 export const PRIORITY_COLORS: Record<number, string> = {
-  1: "bg-gray-100 text-gray-700",
-  2: "bg-blue-100 text-blue-700",
-  3: "bg-green-100 text-green-700",
-  4: "bg-orange-100 text-orange-700",
-  5: "bg-red-100 text-red-700",
+  1: "bg-stone-400",
+  2: "bg-amber-300",
+  3: "bg-amber-400",
+  4: "bg-orange-500",
+  5: "bg-red-600",
 };
 
 export const ITEM_CATEGORIES = [

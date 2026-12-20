@@ -8,19 +8,12 @@ import { Input } from "@/components/ui/input";
 import { OpenLink } from "@/components/items/open-link";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { ImageUpload } from "@/components/items/image-upload";
 import { BarcodeScanner } from "@/components/items/barcode-scanner";
 import { StorePicker } from "@/components/items/store-picker";
 import { CategoryFields } from "@/components/items/category-fields";
 import { PriceFields } from "@/components/items/price-fields";
-import { PRIORITY_LABELS } from "@/lib/constants";
+import { WantMeter } from "@/components/items/want-meter";
 import { buildNotes, parseNotes } from "@/lib/item-details";
 import { fromPrices, toPrices } from "@/lib/prices";
 import type { RegistryItem } from "@/lib/types";
@@ -46,6 +39,7 @@ export function ItemForm({ item, action, submitLabel, onSuccess }: ItemFormProps
   const [name, setName] = useState(item?.name || "");
   const [description, setDescription] = useState(item?.description || "");
   const [prices, setPrices] = useState(() => toPrices(item?.price, item?.regular_price));
+  const [priority, setPriority] = useState(item?.priority ?? 3);
   const [url, setUrl] = useState(item?.url || "");
 
   const router = useRouter();
@@ -124,6 +118,7 @@ export function ItemForm({ item, action, submitLabel, onSuccess }: ItemFormProps
     formData.set("notes", buildNotes(details));
     const { price, regularPrice } = fromPrices(prices);
     formData.set("price", price);
+    formData.set("priority", String(priority));
     formData.set("regularPrice", regularPrice);
 
     setPending(true);
@@ -188,6 +183,11 @@ export function ItemForm({ item, action, submitLabel, onSuccess }: ItemFormProps
       </div>
 
       <PriceFields prices={prices} onChange={setPrices} />
+
+      <div className="space-y-1">
+        <Label>How much do you want it?</Label>
+        <WantMeter level={priority} onChange={setPriority} />
+      </div>
 
       {/* Link - always visible, auto-fetches product info */}
       <div className="space-y-1">
@@ -268,22 +268,6 @@ export function ItemForm({ item, action, submitLabel, onSuccess }: ItemFormProps
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1">
-            <Label>Priority</Label>
-            <Select name="priority" defaultValue={String(item?.priority ?? 3)}>
-              <SelectTrigger>
-                <SelectValue placeholder="Priority" />
-              </SelectTrigger>
-              <SelectContent>
-                {Object.entries(PRIORITY_LABELS).map(([value, label]) => (
-                  <SelectItem key={value} value={value}>
-                    {label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
           <div className="space-y-1">
             <Label htmlFor="quantityDesired">Quantity</Label>
             <Input
