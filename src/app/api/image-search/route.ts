@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
 
 const MODEL = "claude-sonnet-4-6";
 
@@ -79,6 +80,18 @@ Rules:
 
 export async function POST(request: Request) {
   try {
+    // Every photo costs money to identify, so only for people with an account
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) {
+      return NextResponse.json(
+        { found: false, error: "Please log in again to identify photos." },
+        { status: 401 }
+      );
+    }
+
     const { imageUrl } = await request.json();
 
     if (!imageUrl || typeof imageUrl !== "string") {

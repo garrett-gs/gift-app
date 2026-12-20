@@ -16,20 +16,22 @@ interface Store {
 interface StorePickerProps {
   defaultStoreName?: string;
   defaultStoreAddress?: string;
-  onStoreSelected: (store: { name: string; address: string } | null) => void;
+  defaultLat?: number | null;
+  defaultLng?: number | null;
 }
 
 export function StorePicker({
   defaultStoreName,
   defaultStoreAddress,
-  onStoreSelected,
+  defaultLat,
+  defaultLng,
 }: StorePickerProps) {
   const [stores, setStores] = useState<Store[]>([]);
   const [loading, setLoading] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [selectedStore, setSelectedStore] = useState<Store | null>(
     defaultStoreName
-      ? { name: defaultStoreName, address: defaultStoreAddress || "", lat: 0, lng: 0, distance: 0 }
+      ? { name: defaultStoreName, address: defaultStoreAddress || "", lat: defaultLat ?? 0, lng: defaultLng ?? 0, distance: 0 }
       : null
   );
   const [showManual, setShowManual] = useState(false);
@@ -79,19 +81,16 @@ export function StorePicker({
     setSelectedStore(store);
     setManualName(store.name);
     setManualAddress(store.address);
-    onStoreSelected({ name: store.name, address: store.address });
   }
 
   function clearStore() {
     setSelectedStore(null);
     setManualName("");
     setManualAddress("");
-    onStoreSelected(null);
   }
 
   function handleManualSave() {
     if (manualName) {
-      onStoreSelected({ name: manualName, address: manualAddress });
       setSelectedStore({
         name: manualName,
         address: manualAddress,
@@ -102,6 +101,16 @@ export function StorePicker({
       setShowManual(false);
     }
   }
+
+  // Sent with the form, so these have to be rendered in every state
+  const hiddenInputs = (
+    <>
+      <input type="hidden" name="storeName" value={manualName} />
+      <input type="hidden" name="storeAddress" value={manualAddress} />
+      <input type="hidden" name="storeLat" value={selectedStore?.lat || ""} />
+      <input type="hidden" name="storeLng" value={selectedStore?.lng || ""} />
+    </>
+  );
 
   // If a store is already selected, show it with option to change
   if (selectedStore) {
@@ -123,6 +132,7 @@ export function StorePicker({
         >
           Change
         </button>
+        {hiddenInputs}
       </div>
     );
   }
@@ -221,9 +231,7 @@ export function StorePicker({
         </div>
       )}
 
-      {/* Hidden inputs for form submission */}
-      <input type="hidden" name="storeName" value={manualName} />
-      <input type="hidden" name="storeAddress" value={manualAddress} />
+      {hiddenInputs}
     </div>
   );
 }

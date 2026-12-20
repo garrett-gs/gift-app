@@ -283,146 +283,144 @@ export function ItemForm({ item, action, submitLabel, onSuccess }: ItemFormProps
       </button>
 
       {/* Collapsible details */}
-      {showDetails && (
-        <div className="space-y-4 border-t pt-4">
+      {/* Hidden, not removed, so "Less details" doesn't drop what was entered */}
+      <div className={showDetails ? "space-y-4 border-t pt-4" : "hidden"}>
+        <div className="space-y-1">
+          <Label htmlFor="description">Description</Label>
+          <Textarea
+            id="description"
+            name="description"
+            placeholder="Any details..."
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            rows={2}
+          />
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1">
-            <Label htmlFor="description">Description</Label>
-            <Textarea
-              id="description"
-              name="description"
-              placeholder="Any details..."
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              rows={2}
-            />
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1">
-              <Label>Category</Label>
-              <Select value={category} onValueChange={(val) => setCategory(val || "general")}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Category" />
-                </SelectTrigger>
-                <SelectContent>
-                  {ITEM_CATEGORIES.map((cat) => (
-                    <SelectItem key={cat.value} value={cat.value}>
-                      {cat.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-1">
-              <Label>Priority</Label>
-              <Select name="priority" defaultValue={String(item?.priority ?? 3)}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Priority" />
-                </SelectTrigger>
-                <SelectContent>
-                  {Object.entries(PRIORITY_LABELS).map(([value, label]) => (
-                    <SelectItem key={value} value={value}>
-                      {label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-
-          {/* Sizes — auto-detected or manual */}
-          {(showSizes || showShoeSizes || detectedSizes.length > 0) && (
-            <div className="space-y-1">
-              <Label>{showShoeSizes ? "Shoe Size" : "Size"} <span className="text-xs text-muted-foreground">(pick yours)</span></Label>
-              <div className="flex flex-wrap gap-2">
-                {(detectedSizes.length > 0
-                  ? detectedSizes
-                  : showShoeSizes
-                    ? [...SHOE_SIZES]
-                    : [...CLOTHING_SIZES]
-                ).map((size) => (
-                  <button
-                    key={size}
-                    type="button"
-                    onClick={() => setSelectedSize(selectedSize === size ? "" : size)}
-                    className={`rounded-md border px-3 py-1.5 text-sm font-medium transition-colors ${
-                      selectedSize === size
-                        ? "border-primary bg-primary text-primary-foreground"
-                        : "border-border hover:bg-muted"
-                    }`}
-                  >
-                    {size}
-                  </button>
+            <Label>Category</Label>
+            <Select value={category} onValueChange={(val) => setCategory(val || "general")}>
+              <SelectTrigger>
+                <SelectValue placeholder="Category" />
+              </SelectTrigger>
+              <SelectContent>
+                {ITEM_CATEGORIES.map((cat) => (
+                  <SelectItem key={cat.value} value={cat.value}>
+                    {cat.label}
+                  </SelectItem>
                 ))}
-              </div>
-            </div>
-          )}
-
-          {/* Shoe Width */}
-          {showShoeSizes && (
-            <div className="space-y-1">
-              <Label>Width</Label>
-              <div className="flex flex-wrap gap-2">
-                {SHOE_WIDTHS.map((width) => (
-                  <button
-                    key={width.value}
-                    type="button"
-                    onClick={() => setShoeWidth(width.value)}
-                    className={`rounded-md border px-3 py-1.5 text-sm font-medium transition-colors ${
-                      shoeWidth === width.value
-                        ? "border-primary bg-primary text-primary-foreground"
-                        : "border-border hover:bg-muted"
-                    }`}
-                  >
-                    {width.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1">
-              <Label htmlFor="quantityDesired">Quantity</Label>
-              <Input
-                id="quantityDesired"
-                name="quantityDesired"
-                type="number"
-                min="1"
-                max="99"
-                defaultValue={item?.quantity_desired ?? 1}
-              />
-            </div>
-          </div>
-
-          {/* Store location */}
-          <div className="space-y-2">
-            <Label>Seen in a store? (optional)</Label>
-            <StorePicker
-              defaultStoreName={item?.store_name || ""}
-              defaultStoreAddress={item?.store_address || ""}
-              onStoreSelected={(store) => {
-                // StorePicker handles hidden inputs for form submission
-              }}
-            />
-            <p className="text-xs text-muted-foreground">
-              Subscribers near this store will be alerted
-            </p>
+              </SelectContent>
+            </Select>
           </div>
 
           <div className="space-y-1">
-            <Label htmlFor="notes">Notes</Label>
-            <Textarea
-              id="notes"
-              name="notes"
-              placeholder="Color, specific model..."
-              defaultValue={item?.notes || ""}
-              rows={2}
+            <Label>Priority</Label>
+            <Select name="priority" defaultValue={String(item?.priority ?? 3)}>
+              <SelectTrigger>
+                <SelectValue placeholder="Priority" />
+              </SelectTrigger>
+              <SelectContent>
+                {Object.entries(PRIORITY_LABELS).map(([value, label]) => (
+                  <SelectItem key={value} value={value}>
+                    {label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+
+        {/* Sizes — auto-detected or manual */}
+        {(showSizes || showShoeSizes || detectedSizes.length > 0) && (
+          <div className="space-y-1">
+            <Label>{showShoeSizes ? "Shoe Size" : "Size"} <span className="text-xs text-muted-foreground">(pick yours)</span></Label>
+            <div className="flex flex-wrap gap-2">
+              {(detectedSizes.length > 0
+                ? detectedSizes
+                : showShoeSizes
+                  ? [...SHOE_SIZES]
+                  : [...CLOTHING_SIZES]
+              ).map((size) => (
+                <button
+                  key={size}
+                  type="button"
+                  onClick={() => setSelectedSize(selectedSize === size ? "" : size)}
+                  className={`rounded-md border px-3 py-1.5 text-sm font-medium transition-colors ${
+                    selectedSize === size
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-border hover:bg-muted"
+                  }`}
+                >
+                  {size}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Shoe Width */}
+        {showShoeSizes && (
+          <div className="space-y-1">
+            <Label>Width</Label>
+            <div className="flex flex-wrap gap-2">
+              {SHOE_WIDTHS.map((width) => (
+                <button
+                  key={width.value}
+                  type="button"
+                  onClick={() => setShoeWidth(width.value)}
+                  className={`rounded-md border px-3 py-1.5 text-sm font-medium transition-colors ${
+                    shoeWidth === width.value
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-border hover:bg-muted"
+                  }`}
+                >
+                  {width.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-1">
+            <Label htmlFor="quantityDesired">Quantity</Label>
+            <Input
+              id="quantityDesired"
+              name="quantityDesired"
+              type="number"
+              min="1"
+              max="99"
+              defaultValue={item?.quantity_desired ?? 1}
             />
           </div>
         </div>
-      )}
+
+        {/* Store location */}
+        <div className="space-y-2">
+          <Label>Seen in a store? (optional)</Label>
+          <StorePicker
+            defaultStoreName={item?.store_name || ""}
+            defaultStoreAddress={item?.store_address || ""}
+            defaultLat={item?.store_lat}
+            defaultLng={item?.store_lng}
+          />
+          <p className="text-xs text-muted-foreground">
+            Subscribers near this store will be alerted
+          </p>
+        </div>
+
+        <div className="space-y-1">
+          <Label htmlFor="notes">Notes</Label>
+          <Textarea
+            id="notes"
+            name="notes"
+            placeholder="Color, specific model..."
+            defaultValue={item?.notes || ""}
+            rows={2}
+          />
+        </div>
+      </div>
 
       <input type="hidden" name="currency" value="USD" />
 

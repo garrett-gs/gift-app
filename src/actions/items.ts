@@ -29,6 +29,19 @@ async function geocodeAddress(
   return null;
 }
 
+// A store picked from the nearby list comes with its location; a typed one
+// has to be looked up by address.
+async function storeLocation(formData: FormData) {
+  const lat = Number(formData.get("storeLat"));
+  const lng = Number(formData.get("storeLng"));
+  if (lat && lng && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+    return { storeLat: lat, storeLng: lng };
+  }
+  const address = formData.get("storeAddress") as string | null;
+  const coords = address ? await geocodeAddress(address) : null;
+  return { storeLat: coords?.lat ?? null, storeLng: coords?.lng ?? null };
+}
+
 // Only keep a regular price when it's actually higher than the price paid.
 function saleRegularPrice(price?: number, regular?: number): number | null {
   return price != null && regular != null && regular > price ? regular : null;
@@ -83,16 +96,7 @@ export async function addItem(
     return { success: false, error: "Registry not found" };
   }
 
-  // Geocode store address if provided
-  let storeLat: number | null = null;
-  let storeLng: number | null = null;
-  if (storeAddress) {
-    const coords = await geocodeAddress(storeAddress);
-    if (coords) {
-      storeLat = coords.lat;
-      storeLng = coords.lng;
-    }
-  }
+  const { storeLat, storeLng } = await storeLocation(formData);
 
   const { data, error } = await supabase.from("registry_items").insert({
     registry_id: registryId,
@@ -162,15 +166,7 @@ export async function updateItem(
 
   const supabase = await createClient();
 
-  let storeLat: number | null = null;
-  let storeLng: number | null = null;
-  if (storeAddress) {
-    const coords = await geocodeAddress(storeAddress);
-    if (coords) {
-      storeLat = coords.lat;
-      storeLng = coords.lng;
-    }
-  }
+  const { storeLat, storeLng } = await storeLocation(formData);
 
   const { error } = await supabase
     .from("registry_items")
