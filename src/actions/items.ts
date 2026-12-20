@@ -64,19 +64,8 @@ export async function addItem(
   };
 
   const imageUrl = formData.get("imageUrl") as string || null;
-  const category = formData.get("category") as string || "general";
-  const size = formData.get("size") as string || null;
   const storeName = formData.get("storeName") as string || null;
   const storeAddress = formData.get("storeAddress") as string || null;
-
-  // Append size info to notes if provided
-  let notes = raw.notes as string || "";
-  if (size) {
-    notes = notes ? `Size: ${size} | ${notes}` : `Size: ${size}`;
-  }
-  if (category && category !== "general") {
-    notes = notes ? `${notes} | Category: ${category}` : `Category: ${category}`;
-  }
 
   const parsed = itemSchema.safeParse(raw);
   if (!parsed.success) {
@@ -108,7 +97,7 @@ export async function addItem(
     url: parsed.data.url || null,
     image_url: imageUrl,
     priority: parsed.data.priority,
-    notes: notes || null,
+    notes: parsed.data.notes || null,
     quantity_desired: parsed.data.quantityDesired,
     store_name: storeName,
     store_address: storeAddress,
@@ -146,18 +135,8 @@ export async function updateItem(
   };
 
   const imageUrl = formData.get("imageUrl") as string || null;
-  const category = formData.get("category") as string || "general";
-  const size = formData.get("size") as string || null;
   const storeName = formData.get("storeName") as string || null;
   const storeAddress = formData.get("storeAddress") as string || null;
-
-  let notes = raw.notes as string || "";
-  if (size) {
-    notes = notes ? `Size: ${size} | ${notes}` : `Size: ${size}`;
-  }
-  if (category && category !== "general") {
-    notes = notes ? `${notes} | Category: ${category}` : `Category: ${category}`;
-  }
 
   const parsed = itemSchema.safeParse(raw);
   if (!parsed.success) {
@@ -179,7 +158,7 @@ export async function updateItem(
       url: parsed.data.url || null,
       image_url: imageUrl,
       priority: parsed.data.priority,
-      notes: notes || null,
+      notes: parsed.data.notes || null,
       quantity_desired: parsed.data.quantityDesired,
       store_name: storeName,
       store_address: storeAddress,

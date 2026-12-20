@@ -15,8 +15,12 @@ import {
 } from "@/components/ui/select";
 import { ImageUpload } from "@/components/items/image-upload";
 import { BarcodeScanner } from "@/components/items/barcode-scanner";
+import { CategoryFields } from "@/components/items/category-fields";
+import { PriceFields } from "@/components/items/price-fields";
 import { KindPicker, type ItemKind } from "@/components/items/kind-picker";
 import { RequestForm } from "@/components/items/request-form";
+import { buildNotes, parseNotes } from "@/lib/item-details";
+import { NO_PRICES, fromPrices, toPrices } from "@/lib/prices";
 import { addItem } from "@/actions/items";
 import { addRequest } from "@/actions/requests";
 
@@ -39,8 +43,9 @@ export function QuickAddItem({
   allowRequests = false,
 }: QuickAddItemProps) {
   const [name, setName] = useState(sharedTitle);
-  const [price, setPrice] = useState("");
-  const [regularPrice, setRegularPrice] = useState("");
+  const [prices, setPrices] = useState(NO_PRICES);
+  const [details, setDetails] = useState(() => parseNotes(""));
+  const [storeSizes, setStoreSizes] = useState<string[]>([]);
   const [url, setUrl] = useState(sharedUrl);
   const [imageUrl, setImageUrl] = useState("");
   const [registryId, setRegistryId] = useState(registries[0]?.id || "");
@@ -51,6 +56,8 @@ export function QuickAddItem({
   const [added, setAdded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
+
+  const setCategory = (category: string) => setDetails((prev) => ({ ...prev, category }));
 
   // Auto-fetch product details from shared URL
   useEffect(() => {
@@ -73,8 +80,9 @@ export function QuickAddItem({
         const data = await res.json();
         // Always overwrite with scraped data — this is the source of truth
         if (data.title) { setName(data.title); gotSomething = true; }
-        if (data.price) { setPrice(String(data.price)); gotSomething = true; }
-        setRegularPrice(data.regularPrice ? String(data.regularPrice) : "");
+        if (data.price) { setPrices(toPrices(data.price, data.regularPrice)); gotSomething = true; }
+        if (data.category) setCategory(data.category);
+        if (data.availableSizes?.length > 0) setStoreSizes(data.availableSizes);
         if (data.image) { setImageUrl(data.image); gotSomething = true; }
       }
     } catch {
@@ -108,15 +116,15 @@ export function QuickAddItem({
 
     const formData = new FormData();
     formData.set("name", name);
+    const { price, regularPrice } = fromPrices(prices);
     formData.set("price", price);
     formData.set("regularPrice", regularPrice);
+    formData.set("notes", buildNotes(details));
     formData.set("url", url);
     formData.set("imageUrl", imageUrl);
     formData.set("priority", "3");
     formData.set("quantityDesired", "1");
     formData.set("currency", "USD");
-    formData.set("category", "general");
-    formData.set("size", "");
 
     const result = await addItem(registryId, formData);
     setPending(false);
@@ -201,7 +209,7 @@ export function QuickAddItem({
         <BarcodeScanner
           onProductFound={(product) => {
             if (product.name) setName(product.name);
-            if (product.price) setPrice(String(product.price));
+            if (product.price) setPrices(toPrices(product.price, product.regularPrice));
             if (product.imageUrl) setImageUrl(product.imageUrl);
             if (product.url) {
               setUrl(product.url);
@@ -235,11 +243,16 @@ export function QuickAddItem({
           onImageUploaded={setImageUrl}
           onProductIdentified={(product) => {
             if (product.name && !name) setName(product.name);
-            if (product.price && !price) setPrice(String(product.price));
+            if (product.price && !prices.sale && !prices.regular) {
+              setPrices(toPrices(product.price, product.regularPrice));
+            }
+            if (product.category) setCategory(product.category);
             if (product.url && !url) setUrl(product.url);
           }}
         />
       )}
+
+      <CategoryFields details={details} onChange={setDetails} storeSizes={storeSizes} />
 
       {/* Name */}
       <div className="space-y-1">
@@ -252,31 +265,7 @@ export function QuickAddItem({
         />
       </div>
 
-      {/* Price */}
-      <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-1">
-          <Label>Price (optional)</Label>
-          <Input
-            type="number"
-            step="0.01"
-            min="0"
-            value={price}
-            onChange={(e) => setPrice(e.target.value)}
-            placeholder="0.00"
-          />
-        </div>
-        <div className="space-y-1">
-          <Label>Regular price</Label>
-          <Input
-            type="number"
-            step="0.01"
-            min="0"
-            value={regularPrice}
-            onChange={(e) => setRegularPrice(e.target.value)}
-            placeholder="If on sale"
-          />
-        </div>
-      </div>
+      <PriceFields prices={prices} onChange={setPrices} />
 
       {/* URL */}
       <div className="space-y-1">

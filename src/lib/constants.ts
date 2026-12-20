@@ -50,11 +50,5 @@ export const SHOE_SIZES = [
   "9", "9.5", "10", "10.5", "11", "11.5", "12", "13", "14", "15", "16", "17",
 ] as const;
 
-export const SHOE_WIDTHS = [
-  { value: "regular", label: "Regular" },
-  { value: "wide", label: "Wide" },
-  { value: "extra_wide", label: "Extra Wide" },
-] as const;
-
 export const APP_NAME = "GIFT";
 export const APP_DESCRIPTION = "Your universal gift registry";

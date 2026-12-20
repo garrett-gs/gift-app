@@ -11,6 +11,7 @@ interface BarcodeScannerProps {
     name: string;
     description?: string;
     price?: number;
+    regularPrice?: number;
     imageUrl?: string;
     url?: string;
   }) => void;
@@ -153,6 +154,7 @@ export function BarcodeScanner({ onProductFound }: BarcodeScannerProps) {
           name: data.name,
           description: data.description || undefined,
           price: data.price || undefined,
+          regularPrice: data.regularPrice || undefined,
           imageUrl: data.imageUrl || undefined,
           url: data.url || undefined,
         });

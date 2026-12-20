@@ -1,5 +1,33 @@
 import { NextResponse } from "next/server";
 
+type Offer = {
+  price?: number | string;
+  list_price?: number | string;
+  currency?: string;
+  condition?: string;
+  updated_t?: number;
+  link?: string;
+};
+
+// The database's own "lowest recorded price" can be years old or plain wrong
+// ($3 for a game console), so use the newest US price for a new one.
+function latestOffer(offers: Offer[] = []): Offer | undefined {
+  return offers
+    .filter(
+      (o) =>
+        Number(o.price) > 0 &&
+        (!o.currency || o.currency === "USD") &&
+        (!o.condition || /^new$/i.test(o.condition))
+    )
+    .sort((a, b) => (b.updated_t ?? 0) - (a.updated_t ?? 0))[0];
+}
+
+function offerPrices(offer?: Offer) {
+  const price = Number(offer?.price) || null;
+  const list = Number(offer?.list_price) || 0;
+  return { price, regularPrice: price && list > price ? list : null };
+}
+
 export async function POST(request: Request) {
   try {
     const { barcode } = await request.json();
@@ -37,15 +65,14 @@ export async function POST(request: Request) {
         const upcData = await upcRes.json();
         if (upcData.items && upcData.items.length > 0) {
           const item = upcData.items[0];
+          const offer = latestOffer(item.offers);
           return NextResponse.json({
             found: true,
             name: item.title || "",
             description: truncate(item.description || ""),
-            price: item.lowest_recorded_price
-              ? Number(item.lowest_recorded_price)
-              : null,
+            ...offerPrices(offer),
             imageUrl: item.images?.[0] || "",
-            url: item.offers?.[0]?.link || "",
+            url: offer?.link || item.offers?.[0]?.link || "",
             source: "upcitemdb",
           });
         }

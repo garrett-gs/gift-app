@@ -12,6 +12,7 @@ interface ImageUploadProps {
   onProductIdentified?: (product: {
     name?: string;
     price?: number;
+    regularPrice?: number;
     url?: string;
     description?: string;
     category?: string;
@@ -109,6 +110,7 @@ export function ImageUpload({
           onProductIdentified({
             name: data.name || undefined,
             price: data.price || undefined,
+            regularPrice: data.regularPrice || undefined,
             url: data.url || undefined,
             description: data.description || undefined,
             category: data.category || undefined,

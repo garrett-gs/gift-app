@@ -17,13 +17,11 @@ import {
 import { ImageUpload } from "@/components/items/image-upload";
 import { BarcodeScanner } from "@/components/items/barcode-scanner";
 import { StorePicker } from "@/components/items/store-picker";
-import {
-  PRIORITY_LABELS,
-  ITEM_CATEGORIES,
-  SHOE_WIDTHS,
-  CLOTHING_SIZES,
-  SHOE_SIZES,
-} from "@/lib/constants";
+import { CategoryFields } from "@/components/items/category-fields";
+import { PriceFields } from "@/components/items/price-fields";
+import { PRIORITY_LABELS } from "@/lib/constants";
+import { buildNotes, parseNotes } from "@/lib/item-details";
+import { fromPrices, toPrices } from "@/lib/prices";
 import type { RegistryItem } from "@/lib/types";
 
 interface ItemFormProps {
@@ -41,34 +39,29 @@ export function ItemForm({ item, action, submitLabel, onSuccess }: ItemFormProps
   const [scrapeFailed, setScrapeFailed] = useState(false);
   const [detectedSizes, setDetectedSizes] = useState<string[]>([]);
   const [imageUrl, setImageUrl] = useState(item?.image_url || "");
-  const [category, setCategory] = useState("general");
-  const [selectedSize, setSelectedSize] = useState("");
-  const [shoeWidth, setShoeWidth] = useState("regular");
+  const [details, setDetails] = useState(() => parseNotes(item?.notes));
 
   // Form field state for barcode auto-fill
   const [name, setName] = useState(item?.name || "");
   const [description, setDescription] = useState(item?.description || "");
-  const [price, setPrice] = useState(item?.price != null ? String(item.price) : "");
-  const [regularPrice, setRegularPrice] = useState(
-    item?.regular_price != null ? String(item.regular_price) : ""
-  );
+  const [prices, setPrices] = useState(() => toPrices(item?.price, item?.regular_price));
   const [url, setUrl] = useState(item?.url || "");
 
   const router = useRouter();
 
-  const showSizes = category === "clothing";
-  const showShoeSizes = category === "shoes";
+  const setCategory = (category: string) => setDetails((prev) => ({ ...prev, category }));
 
   function handleProductFound(product: {
     name: string;
     description?: string;
     price?: number;
+    regularPrice?: number;
     imageUrl?: string;
     url?: string;
   }) {
     if (product.name) setName(product.name);
     if (product.description) setDescription(product.description);
-    if (product.price) setPrice(String(product.price));
+    if (product.price) setPrices(toPrices(product.price, product.regularPrice));
     if (product.imageUrl) setImageUrl(product.imageUrl);
     if (product.url) setUrl(product.url);
     setShowDetails(true);
@@ -95,13 +88,17 @@ export function ItemForm({ item, action, submitLabel, onSuccess }: ItemFormProps
           // Description lives inside "More details" — expand it so the user sees it filled in.
           setShowDetails(true);
         }
-        if (data.price) { setPrice((prev: string) => (force || !prev) ? String(data.price) : prev); gotSomething = true; }
-        if (data.regularPrice) {
-          setRegularPrice((prev: string) => (force || !prev) ? String(data.regularPrice) : prev);
+        if (data.price) {
+          setPrices((prev) =>
+            force || (!prev.sale && !prev.regular) ? toPrices(data.price, data.regularPrice) : prev
+          );
+          gotSomething = true;
         }
         if (data.category) {
-          setCategory(data.category);
-          setShowDetails(true);
+          // Looking up the link again shouldn't undo a category already picked
+          setDetails((prev) =>
+            force || prev.category === "general" ? { ...prev, category: data.category } : prev
+          );
         }
         if (data.availableSizes && data.availableSizes.length > 0) {
           setDetectedSizes(data.availableSizes);
@@ -123,11 +120,10 @@ export function ItemForm({ item, action, submitLabel, onSuccess }: ItemFormProps
 
   async function handleSubmit(formData: FormData) {
     formData.set("imageUrl", imageUrl);
-    formData.set("category", category);
-    const sizeValue = category === "shoes" && selectedSize
-      ? `${selectedSize} ${shoeWidth !== "regular" ? `(${SHOE_WIDTHS.find(w => w.value === shoeWidth)?.label})` : ""}`.trim()
-      : selectedSize;
-    formData.set("size", sizeValue);
+    formData.set("notes", buildNotes(details));
+    const { price, regularPrice } = fromPrices(prices);
+    formData.set("price", price);
+    formData.set("regularPrice", regularPrice);
 
     setPending(true);
     setError(null);
@@ -157,7 +153,7 @@ export function ItemForm({ item, action, submitLabel, onSuccess }: ItemFormProps
         onImageUploaded={setImageUrl}
         onProductIdentified={(product) => {
           if (product.name) setName(product.name);
-          if (product.price) setPrice(String(product.price));
+          if (product.price) setPrices(toPrices(product.price, product.regularPrice));
           if (product.description) setDescription(product.description);
           if (product.category) setCategory(product.category);
           if (product.url) {
@@ -174,6 +170,8 @@ export function ItemForm({ item, action, submitLabel, onSuccess }: ItemFormProps
         </p>
       )}
 
+      <CategoryFields details={details} onChange={setDetails} storeSizes={detectedSizes} />
+
       {/* Name - always visible */}
       <div className="space-y-1">
         <Label htmlFor="name">What is it?</Label>
@@ -188,37 +186,7 @@ export function ItemForm({ item, action, submitLabel, onSuccess }: ItemFormProps
         />
       </div>
 
-      {/* Price - always visible since it's important */}
-      <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-1">
-          <Label htmlFor="price">Price (optional)</Label>
-          <Input
-            id="price"
-            name="price"
-            type="number"
-            step="0.01"
-            min="0"
-            placeholder="0.00"
-            value={price}
-            onChange={(e) => setPrice(e.target.value)}
-            autoComplete="off"
-          />
-        </div>
-        <div className="space-y-1">
-          <Label htmlFor="regularPrice">Regular price</Label>
-          <Input
-            id="regularPrice"
-            name="regularPrice"
-            type="number"
-            step="0.01"
-            min="0"
-            placeholder="If on sale"
-            value={regularPrice}
-            onChange={(e) => setRegularPrice(e.target.value)}
-            autoComplete="off"
-          />
-        </div>
-      </div>
+      <PriceFields prices={prices} onChange={setPrices} />
 
       {/* Link - always visible, auto-fetches product info */}
       <div className="space-y-1">
@@ -299,22 +267,6 @@ export function ItemForm({ item, action, submitLabel, onSuccess }: ItemFormProps
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1">
-            <Label>Category</Label>
-            <Select value={category} onValueChange={(val) => setCategory(val || "general")}>
-              <SelectTrigger>
-                <SelectValue placeholder="Category" />
-              </SelectTrigger>
-              <SelectContent>
-                {ITEM_CATEGORIES.map((cat) => (
-                  <SelectItem key={cat.value} value={cat.value}>
-                    {cat.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="space-y-1">
             <Label>Priority</Label>
             <Select name="priority" defaultValue={String(item?.priority ?? 3)}>
               <SelectTrigger>
@@ -329,60 +281,7 @@ export function ItemForm({ item, action, submitLabel, onSuccess }: ItemFormProps
               </SelectContent>
             </Select>
           </div>
-        </div>
 
-        {/* Sizes — auto-detected or manual */}
-        {(showSizes || showShoeSizes || detectedSizes.length > 0) && (
-          <div className="space-y-1">
-            <Label>{showShoeSizes ? "Shoe Size" : "Size"} <span className="text-xs text-muted-foreground">(pick yours)</span></Label>
-            <div className="flex flex-wrap gap-2">
-              {(detectedSizes.length > 0
-                ? detectedSizes
-                : showShoeSizes
-                  ? [...SHOE_SIZES]
-                  : [...CLOTHING_SIZES]
-              ).map((size) => (
-                <button
-                  key={size}
-                  type="button"
-                  onClick={() => setSelectedSize(selectedSize === size ? "" : size)}
-                  className={`rounded-md border px-3 py-1.5 text-sm font-medium transition-colors ${
-                    selectedSize === size
-                      ? "border-primary bg-primary text-primary-foreground"
-                      : "border-border hover:bg-muted"
-                  }`}
-                >
-                  {size}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Shoe Width */}
-        {showShoeSizes && (
-          <div className="space-y-1">
-            <Label>Width</Label>
-            <div className="flex flex-wrap gap-2">
-              {SHOE_WIDTHS.map((width) => (
-                <button
-                  key={width.value}
-                  type="button"
-                  onClick={() => setShoeWidth(width.value)}
-                  className={`rounded-md border px-3 py-1.5 text-sm font-medium transition-colors ${
-                    shoeWidth === width.value
-                      ? "border-primary bg-primary text-primary-foreground"
-                      : "border-border hover:bg-muted"
-                  }`}
-                >
-                  {width.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1">
             <Label htmlFor="quantityDesired">Quantity</Label>
             <Input
@@ -415,8 +314,9 @@ export function ItemForm({ item, action, submitLabel, onSuccess }: ItemFormProps
           <Textarea
             id="notes"
             name="notes"
-            placeholder="Color, specific model..."
-            defaultValue={item?.notes || ""}
+            placeholder="Anything else to know..."
+            value={details.notes}
+            onChange={(e) => setDetails((prev) => ({ ...prev, notes: e.target.value }))}
             rows={2}
           />
         </div>

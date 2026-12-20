@@ -64,8 +64,14 @@ export async function POST(request: Request) {
       extractPriceFromMarkup(html);
 
     // Regular (pre-sale) price — only kept when it's higher than the current price
-    const price = parsePrice(ogPrice);
+    let price = parsePrice(ogPrice);
     let regularPrice = parsePrice(extractRegularPrice(html) || ld.regularPrice);
+    // Stores using the sale tag put the regular price in the ordinary one
+    const metaSale = parsePrice(extractMeta(html, 'property="product:sale_price:amount"'));
+    if (metaSale !== null && price !== null && metaSale < price) {
+      regularPrice = price;
+      price = metaSale;
+    }
     if (price === null || regularPrice === null || regularPrice <= price || regularPrice > price * 20) {
       regularPrice = null;
     }

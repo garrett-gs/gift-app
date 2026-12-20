@@ -32,7 +32,11 @@ const PRODUCT_TOOL = {
       },
       tagPrice: {
         type: "number",
-        description: "US dollar price printed on the tag or sticker; the sale price if there are two. 0 if no dollar price is legible.",
+        description: "US dollar price to pay that is printed on the tag or sticker; the sale price if there are two. 0 if no dollar price is legible.",
+      },
+      tagRegularPrice: {
+        type: "number",
+        description: "The higher regular, original or 'compare at' US dollar price, when the tag or sticker prints it as well as a sale price. Otherwise 0.",
       },
       category: {
         type: "string",
@@ -59,6 +63,7 @@ const PRODUCT_TOOL = {
       "brand",
       "name",
       "tagPrice",
+      "tagRegularPrice",
       "category",
       "description",
       "estimatedPriceLow",
@@ -184,6 +189,9 @@ export async function POST(request: Request) {
     else if (low > 0) price = low;
     else if (high > 0) price = high;
 
+    const tagRegular = Number(result.tagRegularPrice) || 0;
+    const regularPrice = Number(result.tagPrice) > 0 && tagRegular > Number(result.tagPrice) ? tagRegular : null;
+
     return NextResponse.json({
       found: true,
       name: clean(result.name || "").slice(0, 200),
@@ -191,6 +199,7 @@ export async function POST(request: Request) {
       category: result.category || "general",
       description: clean(result.description || "").slice(0, 900),
       price,
+      regularPrice,
       url: "",
     });
   } catch (e) {
@@ -218,6 +227,7 @@ type ProductResult = {
   visibleText: string;
   brandEvidence: "text" | "logo" | "none";
   tagPrice: number;
+  tagRegularPrice: number;
   name: string;
   brand: string;
   category: string;

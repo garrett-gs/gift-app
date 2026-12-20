@@ -17,7 +17,8 @@ export const itemSchema = z.object({
     (val) => (val ? Number(val) : 3),
     z.number().min(1).max(5)
   ),
-  notes: z.string().max(500).optional(),
+  // Includes the size, color, etc. for its category
+  notes: z.string().max(1000, "Notes are too long").optional(),
   quantityDesired: z.preprocess(
     (val) => (val ? Number(val) : 1),
     z.number().min(1).max(99)
