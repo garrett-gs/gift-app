@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { AppSidebar } from "@/components/layout/app-sidebar";
@@ -30,7 +31,9 @@ export default async function AppLayout({
   return (
     <BiometricGate>
       <div className="app-shell flex min-h-dvh">
-        <DeepLinkHandler />
+        <Suspense>
+          <DeepLinkHandler />
+        </Suspense>
         <RefreshOnReturn />
         <ShareCredentialsSync />
         <AppSidebar />

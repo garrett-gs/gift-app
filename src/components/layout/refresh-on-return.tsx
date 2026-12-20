@@ -1,8 +1,11 @@
 "use client";
 
 import { useEffect } from "react";
+import { appReturn } from "@/lib/app-return";
 
 const MIN_AWAY_MS = 30_000;
+// Long enough for a link that opened the app to show up
+const LINK_WAIT_MS = 500;
 
 // A reload would lose anything typed, so skip it while a form or dialog is up
 function isEditing() {
@@ -25,10 +28,14 @@ export function RefreshOnReturn() {
       }
       const away = hiddenAt ? Date.now() - hiddenAt : 0;
       hiddenAt = 0;
-      // Offline: keep the page that's already there
-      if (away >= MIN_AWAY_MS && navigator.onLine && !isEditing()) {
+      if (away < MIN_AWAY_MS) return;
+      setTimeout(() => {
+        // Offline: keep the page that's already there
+        const openingLink = Date.now() - appReturn.linkOpenedAt < 5_000;
+        if (openingLink || document.hidden || !navigator.onLine || isEditing()) return;
+        appReturn.reloading = true;
         window.location.reload();
-      }
+      }, LINK_WAIT_MS);
     }
 
     document.addEventListener("visibilitychange", onVisibilityChange);

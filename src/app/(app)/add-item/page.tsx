@@ -42,6 +42,8 @@ export default async function AddItemPage({ searchParams }: Props) {
       </p>
       <div className="mt-6">
         <QuickAddItem
+          // A second share starts the form over with the new link
+          key={sharedUrl}
           registries={registries || []}
           sharedUrl={sharedUrl}
           sharedTitle={params.title || ""}

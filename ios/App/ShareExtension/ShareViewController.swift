@@ -1,386 +1,179 @@
 import UIKit
 import UniformTypeIdentifiers
 
+// Sharing a page to GIFT goes straight to the app's Add Item screen, with
+// the link filled in. Nothing is asked here.
 class ShareViewController: UIViewController {
 
     private let appGroupID = "group.com.giftapp.gift.shared"
     private let pendingKey = "pendingShareUrl"
-    private let tokenKey = "supabaseAccessToken"
-    private let defaultRegistryKey = "defaultRegistryId"
-    private let apiBaseKey = "apiBase"
-    private let fallbackApiBase = "https://gift-app-lyart.vercel.app"
 
-    private var didClose = false
-    private var loadTimeoutWorkItem: DispatchWorkItem?
     private var sharedURL: String?
-
-    private var card: UIView?
-    private var titleLabel: UILabel?
-    private var subtitleLabel: UILabel?
-    private var primaryButton: UIButton?
-    private var secondaryButton: UIButton?
-    private var spinner: UIActivityIndicatorView?
+    private var didAppear = false
+    private var didOpen = false
+    private var didClose = false
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = UIColor.black.withAlphaComponent(0.35)
-        NSLog("[ShareExtension] viewDidLoad")
-
-        let timeout = DispatchWorkItem { [weak self] in
-            NSLog("[ShareExtension] load timeout reached")
-            self?.close(reason: "load timeout")
+        view.backgroundColor = .clear
+        loadSharedURL { [weak self] url in
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                guard let url = url else {
+                    self.showCard(title: "No link found", message: "Try sharing from the item's own page.")
+                    return
+                }
+                self.sharedURL = url
+                self.openGiftIfReady()
+            }
         }
-        loadTimeoutWorkItem = timeout
-        DispatchQueue.main.asyncAfter(deadline: .now() + 4.0, execute: timeout)
-
-        handleShare()
     }
 
-    private func handleShare() {
-        guard let items = extensionContext?.inputItems as? [NSExtensionItem] else {
-            return close(reason: "no inputItems")
-        }
-        var attachments: [NSItemProvider] = []
-        for item in items {
-            attachments.append(contentsOf: item.attachments ?? [])
-        }
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        didAppear = true
+        openGiftIfReady()
+    }
 
-        if let urlAttachment = attachments.first(where: { $0.hasItemConformingToTypeIdentifier(UTType.url.identifier) }) {
-            urlAttachment.loadItem(forTypeIdentifier: UTType.url.identifier) { [weak self] data, _ in
+    // MARK: - Reading the link
+
+    private func loadSharedURL(completion: @escaping (String?) -> Void) {
+        let items = extensionContext?.inputItems as? [NSExtensionItem] ?? []
+        let attachments = items.flatMap { $0.attachments ?? [] }
+
+        for type in [UTType.url.identifier, UTType.plainText.identifier] {
+            guard let attachment = attachments.first(where: { $0.hasItemConformingToTypeIdentifier(type) }) else {
+                continue
+            }
+            attachment.loadItem(forTypeIdentifier: type) { [weak self] data, _ in
                 if let url = data as? URL {
-                    self?.didExtractURL(url.absoluteString)
-                } else if let s = data as? String, let detected = self?.firstURL(in: s) {
-                    self?.didExtractURL(detected)
+                    completion(url.absoluteString)
                 } else {
-                    self?.close(reason: "url extract failed")
+                    completion((data as? String).flatMap { self?.firstURL(in: $0) })
                 }
             }
             return
         }
-        if let textAttachment = attachments.first(where: { $0.hasItemConformingToTypeIdentifier(UTType.plainText.identifier) }) {
-            textAttachment.loadItem(forTypeIdentifier: UTType.plainText.identifier) { [weak self] data, _ in
-                if let s = data as? String, let detected = self?.firstURL(in: s) {
-                    self?.didExtractURL(detected)
-                } else {
-                    self?.close(reason: "text had no URL")
-                }
-            }
-            return
-        }
-        close(reason: "no usable attachment")
-    }
-
-    private func didExtractURL(_ url: String) {
-        loadTimeoutWorkItem?.cancel()
-        sharedURL = url
-        // Always persist as a fallback so the user opening GIFT picks it
-        // up even if the network add fails or they're signed out.
-        persistPending(url: url)
-        DispatchQueue.main.async { [weak self] in
-            self?.renderInitialCard()
-        }
-    }
-
-    private func persistPending(url: String) {
-        guard let defaults = UserDefaults(suiteName: appGroupID) else { return }
-        var components = URLComponents(string: "\(fallbackApiBase)/add-item")
-        components?.queryItems = [URLQueryItem(name: "url", value: url)]
-        if let link = components?.url {
-            defaults.set(link.absoluteString, forKey: pendingKey)
-            defaults.synchronize()
-            NSLog("[ShareExtension] persisted fallback: %@", link.absoluteString)
-        }
-    }
-
-    private func hasAuth() -> Bool {
-        guard let defaults = UserDefaults(suiteName: appGroupID),
-              let token = defaults.string(forKey: tokenKey),
-              !token.isEmpty else { return false }
-        return true
+        completion(nil)
     }
 
     private func firstURL(in text: String) -> String? {
-        guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) else {
-            return nil
-        }
+        let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
         let range = NSRange(location: 0, length: text.utf16.count)
-        return detector.firstMatch(in: text, options: [], range: range)?.url?.absoluteString
+        return detector?.firstMatch(in: text, options: [], range: range)?.url?.absoluteString
     }
 
-    // MARK: - Card UI
+    // MARK: - Opening GIFT
 
-    private func renderInitialCard() {
-        let signedIn = hasAuth()
-        showCard(
-            title: signedIn ? "Add to GIFT?" : "Sign in to GIFT",
-            subtitle: signedIn
-                ? "Tap below and it'll save straight to your registry."
-                : "Open GIFT to sign in. Your link will be waiting.",
-            primaryTitle: signedIn ? "Add to GIFT" : "Open GIFT",
-            primaryAction: #selector(handlePrimaryTapped),
-            secondaryTitle: "Cancel",
-            secondaryAction: #selector(handleCancelTapped)
-        )
-    }
+    private func openGiftIfReady() {
+        // The app can only be reached once this view is on screen
+        guard didAppear, !didOpen, let shared = sharedURL else { return }
+        didOpen = true
 
-    private func showCard(
-        title: String,
-        subtitle: String,
-        primaryTitle: String,
-        primaryAction: Selector,
-        secondaryTitle: String?,
-        secondaryAction: Selector?
-    ) {
-        if let existing = card {
-            existing.removeFromSuperview()
+        guard let link = giftLink(for: shared) else {
+            return showCard(title: "Couldn't read that link", message: "Copy it and paste it into GIFT instead.")
         }
-        let container = UIView()
-        container.backgroundColor = .white
-        container.layer.cornerRadius = 20
-        container.layer.shadowColor = UIColor.black.cgColor
-        container.layer.shadowOpacity = 0.2
-        container.layer.shadowOffset = CGSize(width: 0, height: 8)
-        container.layer.shadowRadius = 16
-        container.translatesAutoresizingMaskIntoConstraints = false
+        // extensionContext.open() does nothing from a share sheet, so ask the
+        // hosting application, which is further up the responder chain.
+        var responder: UIResponder? = self
+        while let current = responder {
+            if let application = current as? UIApplication {
+                open(link, with: application) { [weak self] success in
+                    if success {
+                        self?.close()
+                    } else {
+                        self?.saveForLater(link)
+                    }
+                }
+                return
+            }
+            responder = current.next
+        }
+        saveForLater(link)
+    }
+
+    // UIApplication.open(_:options:completionHandler:), which extensions can't
+    // call by name.
+    private func open(_ link: URL, with application: UIApplication, completion: @escaping (Bool) -> Void) {
+        let selector = NSSelectorFromString("openURL:options:completionHandler:")
+        guard application.responds(to: selector), let method = application.method(for: selector) else {
+            return completion(false)
+        }
+        typealias OpenURL = @convention(c) (
+            NSObject, Selector, NSURL, NSDictionary, @escaping @convention(block) (Bool) -> Void
+        ) -> Void
+        unsafeBitCast(method, to: OpenURL.self)(application, selector, link as NSURL, NSDictionary()) { success in
+            DispatchQueue.main.async { completion(success) }
+        }
+    }
+
+    private func giftLink(for shared: String) -> URL? {
+        var components = URLComponents()
+        components.scheme = "gift"
+        components.host = "add-item"
+        components.queryItems = [
+            URLQueryItem(name: "url", value: shared),
+            // Tells two shares of the same page apart
+            URLQueryItem(name: "shared", value: String(Int(Date().timeIntervalSince1970 * 1000))),
+        ]
+        // Left alone, a plus would be read back as a space
+        components.percentEncodedQuery = components.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
+        return components.url
+    }
+
+    // The app picks this up the next time it's opened
+    private func saveForLater(_ link: URL) {
+        UserDefaults(suiteName: appGroupID)?.set(link.absoluteString, forKey: pendingKey)
+        showCard(title: "Saved for GIFT", message: "Open the GIFT app and your item will be waiting.")
+    }
+
+    // MARK: - Card
+
+    private func showCard(title: String, message: String) {
+        view.backgroundColor = UIColor.black.withAlphaComponent(0.35)
 
         let titleLabel = UILabel()
         titleLabel.text = title
         titleLabel.font = .systemFont(ofSize: 17, weight: .semibold)
-        titleLabel.textAlignment = .center
         titleLabel.textColor = .black
-        titleLabel.translatesAutoresizingMaskIntoConstraints = false
+        titleLabel.textAlignment = .center
 
-        let subtitleLabel = UILabel()
-        subtitleLabel.text = subtitle
-        subtitleLabel.font = .systemFont(ofSize: 13)
-        subtitleLabel.textAlignment = .center
-        subtitleLabel.textColor = UIColor.darkGray
-        subtitleLabel.numberOfLines = 0
-        subtitleLabel.translatesAutoresizingMaskIntoConstraints = false
+        let messageLabel = UILabel()
+        messageLabel.text = message
+        messageLabel.font = .systemFont(ofSize: 15)
+        messageLabel.textColor = .darkGray
+        messageLabel.textAlignment = .center
+        messageLabel.numberOfLines = 0
 
-        let primary = UIButton(type: .system)
-        primary.setTitle(primaryTitle, for: .normal)
-        primary.titleLabel?.font = .systemFont(ofSize: 17, weight: .semibold)
-        primary.backgroundColor = .black
-        primary.setTitleColor(.white, for: .normal)
-        primary.layer.cornerRadius = 12
-        primary.translatesAutoresizingMaskIntoConstraints = false
-        primary.addTarget(self, action: primaryAction, for: .touchUpInside)
+        let button = UIButton(type: .system)
+        button.setTitle("OK", for: .normal)
+        button.titleLabel?.font = .systemFont(ofSize: 17, weight: .semibold)
+        button.backgroundColor = .black
+        button.setTitleColor(.white, for: .normal)
+        button.layer.cornerRadius = 12
+        button.addTarget(self, action: #selector(close), for: .touchUpInside)
 
-        let spin = UIActivityIndicatorView(style: .medium)
-        spin.color = .white
-        spin.translatesAutoresizingMaskIntoConstraints = false
-        spin.hidesWhenStopped = true
-        primary.addSubview(spin)
-
-        container.addSubview(titleLabel)
-        container.addSubview(subtitleLabel)
-        container.addSubview(primary)
-
-        var bottomAnchor = primary.bottomAnchor
-        var secondaryBtn: UIButton?
-        if let secondaryTitle = secondaryTitle, let secondaryAction = secondaryAction {
-            let secondary = UIButton(type: .system)
-            secondary.setTitle(secondaryTitle, for: .normal)
-            secondary.titleLabel?.font = .systemFont(ofSize: 15)
-            secondary.setTitleColor(UIColor.darkGray, for: .normal)
-            secondary.translatesAutoresizingMaskIntoConstraints = false
-            secondary.addTarget(self, action: secondaryAction, for: .touchUpInside)
-            container.addSubview(secondary)
-            secondaryBtn = secondary
-
-            NSLayoutConstraint.activate([
-                secondary.topAnchor.constraint(equalTo: primary.bottomAnchor, constant: 6),
-                secondary.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 20),
-                secondary.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -20),
-                secondary.heightAnchor.constraint(equalToConstant: 40),
-            ])
-            bottomAnchor = secondary.bottomAnchor
-        }
-
-        view.addSubview(container)
-
+        let stack = UIStackView(arrangedSubviews: [titleLabel, messageLabel, button])
+        stack.axis = .vertical
+        stack.spacing = 8
+        stack.setCustomSpacing(20, after: messageLabel)
+        stack.isLayoutMarginsRelativeArrangement = true
+        stack.layoutMargins = UIEdgeInsets(top: 24, left: 20, bottom: 20, right: 20)
+        stack.backgroundColor = .white
+        stack.layer.cornerRadius = 20
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(stack)
         NSLayoutConstraint.activate([
-            container.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            container.centerYAnchor.constraint(equalTo: view.centerYAnchor),
-            container.widthAnchor.constraint(equalToConstant: 300),
-
-            titleLabel.topAnchor.constraint(equalTo: container.topAnchor, constant: 24),
-            titleLabel.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 20),
-            titleLabel.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -20),
-
-            subtitleLabel.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 6),
-            subtitleLabel.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 20),
-            subtitleLabel.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -20),
-
-            primary.topAnchor.constraint(equalTo: subtitleLabel.bottomAnchor, constant: 20),
-            primary.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 20),
-            primary.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -20),
-            primary.heightAnchor.constraint(equalToConstant: 48),
-
-            spin.centerXAnchor.constraint(equalTo: primary.centerXAnchor),
-            spin.centerYAnchor.constraint(equalTo: primary.centerYAnchor),
-
-            bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -12),
+            stack.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            stack.centerYAnchor.constraint(equalTo: view.centerYAnchor),
+            stack.widthAnchor.constraint(equalToConstant: 300),
+            button.heightAnchor.constraint(equalToConstant: 48),
         ])
-
-        container.alpha = 0
-        container.transform = CGAffineTransform(scaleX: 0.92, y: 0.92)
-        UIView.animate(withDuration: 0.22, delay: 0, options: .curveEaseOut) {
-            container.alpha = 1
-            container.transform = .identity
-        }
-
-        self.card = container
-        self.titleLabel = titleLabel
-        self.subtitleLabel = subtitleLabel
-        self.primaryButton = primary
-        self.secondaryButton = secondaryBtn
-        self.spinner = spin
     }
 
-    private func showLoading(title: String, subtitle: String) {
-        titleLabel?.text = title
-        subtitleLabel?.text = subtitle
-        primaryButton?.setTitle("", for: .normal)
-        primaryButton?.isEnabled = false
-        secondaryButton?.isHidden = true
-        spinner?.startAnimating()
-    }
-
-    private func showSuccess(registryTitle: String?) {
-        titleLabel?.text = "Added!"
-        if let name = registryTitle, !name.isEmpty {
-            subtitleLabel?.text = "Saved to “\(name)”"
-        } else {
-            subtitleLabel?.text = "Saved to your registry."
-        }
-        primaryButton?.removeFromSuperview()
-        secondaryButton?.removeFromSuperview()
-        spinner?.stopAnimating()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
-            self?.close(reason: "added")
-        }
-    }
-
-    private func showFailure(message: String) {
-        titleLabel?.text = "Couldn't add it"
-        subtitleLabel?.text = message
-        primaryButton?.setTitle("Open GIFT instead", for: .normal)
-        primaryButton?.isEnabled = true
-        secondaryButton?.setTitle("Cancel", for: .normal)
-        secondaryButton?.isHidden = false
-        spinner?.stopAnimating()
-        // Repoint primary to "open GIFT" — the App Group fallback URL is
-        // already persisted, so opening GIFT will pick it up.
-        primaryButton?.removeTarget(nil, action: nil, for: .allEvents)
-        primaryButton?.addTarget(self, action: #selector(handleOpenGiftTapped), for: .touchUpInside)
-    }
-
-    // MARK: - Actions
-
-    @objc private func handlePrimaryTapped() {
-        guard let url = sharedURL else { return close(reason: "no url") }
-        if hasAuth() {
-            postToAPI(url: url)
-        } else {
-            openGiftApp()
-        }
-    }
-
-    @objc private func handleOpenGiftTapped() {
-        openGiftApp()
-    }
-
-    @objc private func handleCancelTapped() {
-        close(reason: "cancel")
-    }
-
-    private func openGiftApp() {
-        guard let defaults = UserDefaults(suiteName: appGroupID) else {
-            return close(reason: "open without group")
-        }
-        let apiBase = defaults.string(forKey: apiBaseKey) ?? fallbackApiBase
-        guard let url = URL(string: "\(apiBase)/add-item") else {
-            return close(reason: "bad open url")
-        }
-        extensionContext?.open(url) { [weak self] success in
-            NSLog("[ShareExtension] open success=%d", success)
-            self?.close(reason: "open done")
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) { [weak self] in
-            self?.close(reason: "open fallback")
-        }
-    }
-
-    private func postToAPI(url: String) {
-        guard let defaults = UserDefaults(suiteName: appGroupID),
-              let token = defaults.string(forKey: tokenKey),
-              !token.isEmpty else {
-            showFailure(message: "Sign in to GIFT first.")
-            return
-        }
-        let apiBase = defaults.string(forKey: apiBaseKey) ?? fallbackApiBase
-        let registryId = defaults.string(forKey: defaultRegistryKey)
-
-        guard let endpoint = URL(string: "\(apiBase)/api/items/add") else {
-            showFailure(message: "Bad API base URL.")
-            return
-        }
-
-        showLoading(title: "Adding to GIFT…", subtitle: "Saving the link to your registry.")
-
-        var req = URLRequest(url: endpoint)
-        req.httpMethod = "POST"
-        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        req.timeoutInterval = 20
-
-        var body: [String: String] = ["url": url]
-        if let registryId = registryId, !registryId.isEmpty {
-            body["registryId"] = registryId
-        }
-        req.httpBody = try? JSONSerialization.data(withJSONObject: body)
-
-        URLSession.shared.dataTask(with: req) { [weak self] data, response, error in
-            DispatchQueue.main.async {
-                guard let self = self else { return }
-                if let error = error {
-                    NSLog("[ShareExtension] API error: %@", error.localizedDescription)
-                    self.showFailure(message: "Network error. We saved the link — open GIFT to add.")
-                    return
-                }
-                let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-                let payload = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
-                if status == 200, let payload = payload, payload["success"] as? Bool == true {
-                    let registryTitle = payload["registryTitle"] as? String
-                    self.showSuccess(registryTitle: registryTitle)
-                    NSLog("[ShareExtension] add success")
-                    // Clear the fallback pending URL since the item is already
-                    // in the user's registry — no need for the app to ask.
-                    self.clearPendingFallback()
-                } else {
-                    let message = (payload?["error"] as? String) ?? "Something went wrong."
-                    NSLog("[ShareExtension] add failed status=%d msg=%@", status, message)
-                    self.showFailure(message: message)
-                }
-            }
-        }.resume()
-    }
-
-    private func clearPendingFallback() {
-        guard let defaults = UserDefaults(suiteName: appGroupID) else { return }
-        defaults.removeObject(forKey: pendingKey)
-        defaults.synchronize()
-    }
-
-    private func close(reason: String) {
+    @objc private func close() {
         guard !didClose else { return }
         didClose = true
-        loadTimeoutWorkItem?.cancel()
-        NSLog("[ShareExtension] closing (%@)", reason)
-        DispatchQueue.main.async { [weak self] in
-            self?.extensionContext?.completeRequest(returningItems: nil)
-        }
+        extensionContext?.completeRequest(returningItems: nil)
     }
 }
