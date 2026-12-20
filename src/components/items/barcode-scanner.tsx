@@ -4,7 +4,7 @@ import { useState, useRef, useCallback, useEffect } from "react";
 import { Camera, Keyboard, Loader2, ScanBarcode, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { resizeImage } from "@/lib/resize-image";
+import { loadBarcodeReader, readBarcode } from "@/lib/read-barcode";
 
 interface BarcodeScannerProps {
   onProductFound: (product: {
@@ -18,34 +18,16 @@ interface BarcodeScannerProps {
 
 // No picture after this long means the camera is stuck
 const CAMERA_TIMEOUT_MS = 8000;
-
-async function createReader() {
-  const [{ BrowserMultiFormatReader }, { BarcodeFormat, DecodeHintType }] =
-    await Promise.all([import("@zxing/browser"), import("@zxing/library")]);
-  return new BrowserMultiFormatReader(
-    new Map<number, unknown>([
-      [
-        DecodeHintType.POSSIBLE_FORMATS,
-        [
-          BarcodeFormat.UPC_A,
-          BarcodeFormat.UPC_E,
-          BarcodeFormat.EAN_13,
-          BarcodeFormat.EAN_8,
-          BarcodeFormat.CODE_128,
-        ],
-      ],
-      [DecodeHintType.TRY_HARDER, true],
-    ])
-  );
-}
+// Still nothing read after this long: suggest what to do
+const HINT_AFTER_MS = 6000;
 
 async function openCamera(): Promise<MediaStream> {
   try {
     return await navigator.mediaDevices.getUserMedia({
       video: {
         facingMode: { ideal: "environment" },
-        width: { ideal: 1280 },
-        height: { ideal: 720 },
+        width: { ideal: 1920 },
+        height: { ideal: 1080 },
       },
     });
   } catch (e) {
@@ -55,8 +37,65 @@ async function openCamera(): Promise<MediaStream> {
   }
 }
 
+// Phones can't focus up close, so zoom in and let people hold the tag further away
+async function zoomIn(stream: MediaStream) {
+  const track = stream.getVideoTracks()[0];
+  const zoom = (track?.getCapabilities?.() as { zoom?: { min: number; max: number } } | undefined)
+    ?.zoom;
+  if (!zoom || zoom.max < 2) return;
+  await track
+    .applyConstraints({ advanced: [{ zoom: 2 } as MediaTrackConstraintSet] })
+    .catch(() => {});
+}
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Reads frames until the same barcode is seen twice, so a misread never counts
+async function scanVideo(video: HTMLVideoElement, isStopped: () => boolean) {
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) throw new Error("No canvas");
+  let last: string | null = null;
+  for (let turn = 0; !isStopped(); turn++) {
+    const { videoWidth: w, videoHeight: h } = video;
+    if (w > 0 && h > 0) {
+      // Alternate the whole picture with an enlarged middle, for small barcodes
+      const closeUp = turn % 2 === 1;
+      const [sw, sh] = closeUp ? [w / 2, h / 2] : [w, h];
+      canvas.width = w;
+      canvas.height = h;
+      ctx.drawImage(video, (w - sw) / 2, (h - sh) / 2, sw, sh, 0, 0, w, h);
+      const code = await readBarcode(ctx.getImageData(0, 0, w, h));
+      if (code && code === last) return code;
+      if (code) last = code;
+    }
+    await wait(60);
+  }
+  return null;
+}
+
 const stopStream = (stream: MediaStream | null) =>
   stream?.getTracks().forEach((track) => track.stop());
+
+// Keeps more detail than an upload needs: the barcode may be a small part of it
+async function photoPixels(file: File): Promise<ImageData> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const scale = Math.min(1, 3000 / Math.max(img.naturalWidth, img.naturalHeight));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(img.naturalWidth * scale);
+    canvas.height = Math.round(img.naturalHeight * scale);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("No canvas");
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    return ctx.getImageData(0, 0, canvas.width, canvas.height);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
 
 function reportCameraIssue(name: string) {
   fetch("/api/client-issue", {
@@ -69,6 +108,7 @@ function reportCameraIssue(name: string) {
 
 export function BarcodeScanner({ onProductFound }: BarcodeScannerProps) {
   const [scanning, setScanning] = useState(false);
+  const [slow, setSlow] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [blocked, setBlocked] = useState<"app" | "browser" | null>(null);
@@ -133,16 +173,17 @@ export function BarcodeScanner({ onProductFound }: BarcodeScannerProps) {
     setError(null);
     setBlocked(null);
     setTyping(false);
+    setSlow(false);
     setScanning(true);
 
     let stream: MediaStream | null = null;
-    let controls: { stop: () => void } | null = null;
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let hintTimer: ReturnType<typeof setTimeout> | undefined;
     const stop = () => {
       stopped = true;
       clearTimeout(timer);
-      controls?.stop();
+      clearTimeout(hintTimer);
       stopStream(stream);
     };
     stopRef.current = stop;
@@ -151,14 +192,14 @@ export function BarcodeScanner({ onProductFound }: BarcodeScannerProps) {
       if (!navigator.mediaDevices?.getUserMedia) {
         throw new DOMException("No camera support", "NotSupportedError");
       }
-      const [openedStream, reader] = await Promise.all([
+      const [openedStream] = await Promise.all([
         openCamera().then((s) => {
           stream = s;
           // Closed while the permission question was showing
           if (stopped) stopStream(s);
           return s;
         }),
-        createReader(),
+        loadBarcodeReader(),
       ]);
       const video = videoRef.current;
       if (stopped || !video) return stopStream(openedStream);
@@ -170,13 +211,16 @@ export function BarcodeScanner({ onProductFound }: BarcodeScannerProps) {
         setError("The camera didn't start. Try again, or use one of the options below.");
       }, CAMERA_TIMEOUT_MS);
 
-      controls = await reader.decodeFromStream(openedStream, video, (result) => {
-        // Errors fire continuously until a barcode is found
-        if (!result || stopped) return;
-        stopScanning();
-        lookupBarcode(result.getText());
-      });
-      if (stopped) controls.stop();
+      hintTimer = setTimeout(() => setSlow(true), HINT_AFTER_MS);
+
+      video.srcObject = openedStream;
+      // The element also autoplays; the timer above catches one that never starts
+      video.play().catch(() => {});
+      await zoomIn(openedStream);
+      const code = await scanVideo(video, () => stopped);
+      if (!code || stopped) return;
+      stopScanning();
+      lookupBarcode(code);
     } catch (e) {
       const wasStopped = stopped;
       stop();
@@ -204,12 +248,7 @@ export function BarcodeScanner({ onProductFound }: BarcodeScannerProps) {
     setBusy("Reading the barcode...");
     let code: string | null = null;
     try {
-      const url = URL.createObjectURL(await resizeImage(file));
-      try {
-        code = (await (await createReader()).decodeFromImageUrl(url)).getText();
-      } finally {
-        URL.revokeObjectURL(url);
-      }
+      code = await readBarcode(await photoPixels(file));
     } catch {
       // No readable barcode in the photo
     }
@@ -259,7 +298,9 @@ export function BarcodeScanner({ onProductFound }: BarcodeScannerProps) {
             <X className="h-5 w-5" />
           </button>
           <p className="bg-black/60 py-1.5 text-center text-xs font-medium text-white">
-            Hold the barcode about 6 inches away
+            {slow
+              ? "Not reading? Move back until the bars look sharp, or use a photo below"
+              : "Hold the barcode about 8 inches away, bars in the box"}
           </p>
         </div>
       ) : (

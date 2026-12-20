@@ -12,13 +12,26 @@ const PRODUCT_TOOL = {
         type: "boolean",
         description: "Whether you can identify a specific product (or at least a clear product category) from the image.",
       },
-      name: {
+      visibleText: {
         type: "string",
-        description: "Product name including brand and model if visible. Specific (e.g. 'Nike Air Max 90 Triple White'), not generic ('shoes'). Empty if not identified.",
+        description: "Text you can actually read on the product, tag or packaging, copied exactly. Empty if none is legible.",
+      },
+      brandEvidence: {
+        type: "string",
+        enum: ["text", "logo", "none"],
+        description: "How the photo shows the brand: 'text' if the brand name is legible and included in visibleText, 'logo' if an unmistakable brand logo is visible, otherwise 'none'. Style, cut, color, fabric or the type of product are not evidence.",
       },
       brand: {
         type: "string",
-        description: "Brand name if visible, otherwise empty string.",
+        description: "The brand shown by that evidence. Empty string when brandEvidence is 'none'.",
+      },
+      name: {
+        type: "string",
+        description: "Specific product name (e.g. 'Cream Waffle-Knit Crew Sweater'), using the style name printed on the tag if there is one. Start with the brand only if brand is filled in. Empty if not identified.",
+      },
+      tagPrice: {
+        type: "number",
+        description: "US dollar price printed on the tag or sticker; the sale price if there are two. 0 if no dollar price is legible.",
       },
       category: {
         type: "string",
@@ -40,8 +53,11 @@ const PRODUCT_TOOL = {
     },
     required: [
       "identified",
-      "name",
+      "visibleText",
+      "brandEvidence",
       "brand",
+      "name",
+      "tagPrice",
       "category",
       "description",
       "estimatedPriceLow",
@@ -54,7 +70,9 @@ const SYSTEM_PROMPT = `You identify products from photos for a gift registry app
 
 Rules:
 - Be specific. "Cream waffle-knit pullover sweater with crew neck" beats "sweater".
-- Include brand and model when visible on the product or packaging.
+- Only name a brand the photo shows, through legible text or an unmistakable logo. Never infer one from how the product looks: plain leggings, hoodies and bottles are made by many companies, and a wrong brand gets the wrong gift bought. With no evidence, leave brand empty and describe the item without one, in the name and the description.
+- A store's name on a price sticker is the seller, not the brand, unless the product is clearly that store's own.
+- If the photo is of a tag, use what is printed on it: style name, color, size, price.
 - The description goes straight onto a wish list; write it for the recipient, not as commentary about the photo.
 - If the photo is too ambiguous to identify even a category, set identified=false and leave the text fields empty.
 - Estimate price only when you're confident (clear branded product). For generic items, return 0 for both bounds.`;
@@ -140,20 +158,25 @@ export async function POST(request: Request) {
       return NextResponse.json({ found: false });
     }
 
+    const unproven = brandIsUnproven(result);
+    if (unproven) console.warn("[identify] dropped unproven brand:", result.brand.slice(0, 60));
+    const clean = (text: string) => (unproven ? withoutBrand(text, result.brand) : text);
+
     // Midpoint of the price range, or whichever bound we have.
     let price: number | null = null;
     const low = Number(result.estimatedPriceLow) || 0;
     const high = Number(result.estimatedPriceHigh) || 0;
-    if (low > 0 && high > 0) price = Math.round((low + high) / 2);
+    if (Number(result.tagPrice) > 0) price = Number(result.tagPrice);
+    else if (low > 0 && high > 0) price = Math.round((low + high) / 2);
     else if (low > 0) price = low;
     else if (high > 0) price = high;
 
     return NextResponse.json({
       found: true,
-      name: (result.name || "").slice(0, 200),
-      brand: (result.brand || "").slice(0, 100),
+      name: clean(result.name || "").slice(0, 200),
+      brand: (unproven ? "" : result.brand || "").slice(0, 100),
       category: result.category || "general",
-      description: (result.description || "").slice(0, 900),
+      description: clean(result.description || "").slice(0, 900),
       price,
       url: "",
     });
@@ -163,8 +186,25 @@ export async function POST(request: Request) {
   }
 }
 
+const letters = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+
+// The model sometimes names a brand it can't actually see
+function brandIsUnproven({ brand, brandEvidence, visibleText }: ProductResult) {
+  if (!brand || brandEvidence === "logo") return false;
+  return brandEvidence !== "text" || !letters(visibleText || "").includes(letters(brand));
+}
+
+function withoutBrand(text: string, brand: string) {
+  const escaped = brand.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const rest = text.replace(new RegExp(escaped, "gi"), "").replace(/\s{2,}/g, " ").trim();
+  return rest.charAt(0).toUpperCase() + rest.slice(1);
+}
+
 type ProductResult = {
   identified: boolean;
+  visibleText: string;
+  brandEvidence: "text" | "logo" | "none";
+  tagPrice: number;
   name: string;
   brand: string;
   category: string;

@@ -8,6 +8,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Barcode is required" }, { status: 400 });
     }
 
+    // Stores also print their own codes, which no product database knows
+    if (!/^\d{8,14}$/.test(barcode)) {
+      return NextResponse.json({ found: false, barcode });
+    }
+
     function truncate(str: string, max = 900): string {
       if (!str || str.length <= max) return str;
       return str.slice(0, max).trimEnd() + "...";
@@ -26,6 +31,8 @@ export async function POST(request: Request) {
         }
       );
 
+      // 429 means the free daily limit ran out
+      if (!upcRes.ok) console.error("[barcode] upcitemdb", upcRes.status);
       if (upcRes.ok) {
         const upcData = await upcRes.json();
         if (upcData.items && upcData.items.length > 0) {
@@ -109,6 +116,7 @@ export async function POST(request: Request) {
       // Continue
     }
 
+    console.warn("[barcode] not found", barcode);
     return NextResponse.json({
       found: false,
       barcode,
