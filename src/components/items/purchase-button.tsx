@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { Check, Clock, Loader2, ShoppingCart } from "lucide-react";
 import { markItem, setPurchaseAnonymous, unmarkPurchased } from "@/actions/purchases";
 import type { ActionResult, Purchase } from "@/lib/types";
@@ -25,22 +25,21 @@ export function PurchaseButton({
   purchases,
   fullyPurchased,
 }: PurchaseButtonProps) {
-  const [pending, setPending] = useState(false);
+  const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
   const mine = purchases.find((p) => p.purchaser_id === currentUserId);
 
-  async function run(action: () => Promise<ActionResult>) {
-    setPending(true);
+  function run(action: () => Promise<ActionResult>) {
     setError(null);
-    try {
-      const result = await action();
-      if (!result.success) setError(result.error);
-    } catch {
-      setError("That didn't save. Check your signal and try again.");
-    } finally {
-      setPending(false);
-    }
+    startTransition(async () => {
+      try {
+        const result = await action();
+        if (!result.success) startTransition(() => setError(result.error));
+      } catch {
+        startTransition(() => setError("That didn't save. Check your signal and try again."));
+      }
+    });
   }
 
   if (fullyPurchased && !mine) return null;
