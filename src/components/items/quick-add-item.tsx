@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Loader2, Check, Gift } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { OpenLink } from "@/components/items/open-link";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -275,6 +276,7 @@ export function QuickAddItem({
           onChange={(e) => setUrl(e.target.value)}
           placeholder="Product URL"
         />
+        <OpenLink url={url} />
         {!fetching && scrapeFailed && (
           <p className="text-xs text-muted-foreground">
             Couldn&apos;t fetch info from this link — you can still fill it in manually.

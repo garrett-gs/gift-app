@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { ImagePlus, Loader2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { OpenLink } from "@/components/items/open-link";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { createClient } from "@/lib/supabase/client";
@@ -202,6 +203,7 @@ export function RequestForm({ kind, item, save, submitLabel, onSuccess }: Reques
           placeholder="https://..."
           autoComplete="off"
         />
+        <OpenLink url={url} />
       </div>
 
       {error && (
