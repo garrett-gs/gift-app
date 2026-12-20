@@ -177,12 +177,10 @@ export function ItemCard({
           )}
         </div>
 
-        {!isIdea && !isGiftCard && (
-          <div className="mt-3" onClick={isOwner ? (e) => e.stopPropagation() : undefined}>
-            <WantMeter level={want.level} onChange={isOwner ? want.change : undefined} />
-            {want.error && <p className="mt-1 text-xs text-destructive">{want.error}</p>}
-          </div>
-        )}
+        <div className="mt-3" onClick={isOwner ? (e) => e.stopPropagation() : undefined}>
+          <WantMeter level={want.level} onChange={isOwner ? want.change : undefined} />
+          {want.error && <p className="mt-1 text-xs text-destructive">{want.error}</p>}
+        </div>
 
         {item.store_name && (
           <p className="mt-2 flex items-center gap-1 text-xs text-muted-foreground">

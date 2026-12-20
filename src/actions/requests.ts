@@ -19,6 +19,7 @@ function toRow(input: RequestInput) {
         : input.name,
     description: input.description || null,
     price: input.price,
+    ...(input.priority && { priority: input.priority }),
     url: input.url || null,
     // First picture doubles as the normal item photo (What's New, Thank Yous)
     image_url: images[0] || null,

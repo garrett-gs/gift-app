@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { ImagePlus, Loader2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { WantMeter } from "@/components/items/want-meter";
 import { OpenLink } from "@/components/items/open-link";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -25,6 +26,7 @@ export function RequestForm({ kind, item, save, submitLabel, onSuccess }: Reques
   const [name, setName] = useState(item?.name || "");
   const [description, setDescription] = useState(item?.description || "");
   const [price, setPrice] = useState(item?.price != null ? String(item.price) : "");
+  const [priority, setPriority] = useState(item?.priority ?? 3);
   const [url, setUrl] = useState(item?.url || "");
   const [images, setImages] = useState<string[]>(item?.image_urls || []);
   const [uploading, setUploading] = useState(false);
@@ -83,6 +85,7 @@ export function RequestForm({ kind, item, save, submitLabel, onSuccess }: Reques
         name,
         description,
         price: price === "" ? null : Number(price),
+        priority,
         url: url.trim(),
         imageUrls: images,
       });
@@ -189,6 +192,11 @@ export function RequestForm({ kind, item, save, submitLabel, onSuccess }: Reques
           placeholder={isIdea ? "0.00" : "Leave blank for any amount"}
           autoComplete="off"
         />
+      </div>
+
+      <div className="space-y-1">
+        <Label>How much do you want it?</Label>
+        <WantMeter level={priority} onChange={setPriority} />
       </div>
 
       <div className="space-y-1">
