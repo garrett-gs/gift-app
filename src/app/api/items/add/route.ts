@@ -89,7 +89,7 @@ export async function POST(request: Request) {
   try {
     const scrapeRes = await fetch(`${origin}/api/scrape-url`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: JSON.stringify({ url }),
       // Firecrawl can take 10–30s on protected retailer pages
       signal: AbortSignal.timeout(50_000),

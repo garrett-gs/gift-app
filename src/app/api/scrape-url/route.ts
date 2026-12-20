@@ -1,10 +1,22 @@
 import { NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
 
 // Firecrawl can take 10–30s on heavily protected retailer pages.
 export const maxDuration = 60;
 
 export async function POST(request: Request) {
   try {
+    // Lookups can cost money, so only for people with an account. The app sends
+    // its login cookie; /api/items/add passes on the share extension's token.
+    const token = request.headers.get("authorization")?.match(/^Bearer (.+)$/)?.[1];
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser(token);
+    if (!user) {
+      return NextResponse.json({ error: "Please log in again to look up links." }, { status: 401 });
+    }
+
     const { url } = await request.json();
 
     if (!url || typeof url !== "string") {
