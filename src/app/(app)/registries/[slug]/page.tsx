@@ -65,6 +65,15 @@ export default async function RegistryDetailPage({ params }: Props) {
       .eq("subscriber_id", user.id)
       .single();
     isSubscriber = !!sub;
+
+    // Opening someone's list follows it, so everyone looking at a list sees
+    // what's already bought and nobody doubles up on a gift
+    if (!isSubscriber) {
+      const { data: followed } = await supabase.rpc("follow_registry", {
+        p_registry_id: registry.id,
+      });
+      isSubscriber = !!(followed as { success?: boolean } | null)?.success;
+    }
   }
 
   const favoriteIds =
