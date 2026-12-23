@@ -41,6 +41,7 @@ export function ItemForm({ item, action, submitLabel, onSuccess }: ItemFormProps
   const [prices, setPrices] = useState(() => toPrices(item?.price, item?.regular_price));
   const [priority, setPriority] = useState(item?.priority ?? 3);
   const [url, setUrl] = useState(item?.url || "");
+  const [onlineStore, setOnlineStore] = useState("");
 
   const router = useRouter();
 
@@ -53,12 +54,18 @@ export function ItemForm({ item, action, submitLabel, onSuccess }: ItemFormProps
     regularPrice?: number;
     imageUrl?: string;
     url?: string;
+    store?: string;
   }) {
     if (product.name) setName(product.name);
     if (product.description) setDescription(product.description);
     if (product.price) setPrices(toPrices(product.price, product.regularPrice));
     if (product.imageUrl) setImageUrl(product.imageUrl);
-    if (product.url) setUrl(product.url);
+    if (product.url) {
+      setUrl(product.url);
+      setOnlineStore(product.store || "");
+      // Fill in what the barcode didn't have from the store's page
+      if (!product.imageUrl || !product.description) fetchUrlMetadata(product.url);
+    }
     setShowDetails(true);
   }
 
@@ -75,7 +82,11 @@ export function ItemForm({ item, action, submitLabel, onSuccess }: ItemFormProps
       });
       if (res.ok) {
         const data = await res.json();
-        if (data.image) { setImageUrl(data.image); gotSomething = true; }
+        if (data.image) {
+          // Don't swap out a photo they took
+          setImageUrl((prev: string) => (force || !prev) ? data.image : prev);
+          gotSomething = true;
+        }
         if (data.title) { setName((prev: string) => (force || !prev) ? data.title : prev); gotSomething = true; }
         if (data.description) {
           setDescription((prev: string) => (force || !prev) ? data.description : prev);
@@ -199,7 +210,10 @@ export function ItemForm({ item, action, submitLabel, onSuccess }: ItemFormProps
             type="url"
             placeholder="Paste product URL..."
             value={url}
-            onChange={(e) => setUrl(e.target.value)}
+            onChange={(e) => {
+              setUrl(e.target.value);
+              setOnlineStore("");
+            }}
             autoComplete="off"
             onPaste={(e) => {
               const pasted = e.clipboardData.getData("text");
@@ -228,13 +242,13 @@ export function ItemForm({ item, action, submitLabel, onSuccess }: ItemFormProps
             Couldn&apos;t fetch info from this link — you can still fill it in manually.
           </p>
         )}
-        {!fetchingUrl && !scrapeFailed && url.startsWith("http") && !imageUrl && (
+        {!fetchingUrl && !scrapeFailed && url.startsWith("http") && (!imageUrl || !description) && (
           <button
             type="button"
-            onClick={() => fetchUrlMetadata(url, true)}
+            onClick={() => fetchUrlMetadata(url)}
             className="text-xs text-primary hover:underline"
           >
-            Fetch image and details from link
+            Fill in the missing details from the link
           </button>
         )}
       </div>
@@ -289,6 +303,7 @@ export function ItemForm({ item, action, submitLabel, onSuccess }: ItemFormProps
             defaultStoreAddress={item?.store_address || ""}
             defaultLat={item?.store_lat}
             defaultLng={item?.store_lng}
+            onlineStore={onlineStore}
           />
           <p className="text-xs text-muted-foreground">
             Subscribers near this store will be alerted

@@ -11,8 +11,13 @@ export function NewItems({ personId, items }: { personId: string; items: NewItem
   // Keep the "New" labels from when the page opened; marking them seen
   // re-renders this page with them already cleared.
   const [shown] = useState(items);
+  const [broken, setBroken] = useState<string[]>([]);
   const newest = Date.parse(shown[0].created_at);
   const hasNew = shown.some((i) => i.isNew);
+
+  function markBroken(id: string) {
+    setBroken((prev) => (prev.includes(id) ? prev : [...prev, id]));
+  }
 
   useEffect(() => {
     // If this fails the bubble simply stays until next time
@@ -24,24 +29,39 @@ export function NewItems({ personId, items }: { personId: string; items: NewItem
       {shown.map((item) => (
         <li key={item.id}>
           <Link
-            href={`/registries/${item.registry.slug}`}
+            href={`/registries/${item.registry.slug}#item-${item.id}`}
             className="flex items-center gap-4 rounded-xl border bg-card p-3 transition-colors hover:bg-muted/50"
           >
-            {item.image_url ? (
+            {item.image_url && !broken.includes(item.id) ? (
               <img
                 src={item.image_url}
                 alt=""
-                className="h-20 w-20 shrink-0 rounded-lg object-cover"
+                referrerPolicy="no-referrer"
+                // It can fail before the page is ready to hear about it
+                ref={(img) => {
+                  if (img?.complete && img.naturalWidth === 0) markBroken(item.id);
+                }}
+                onError={() => markBroken(item.id)}
+                className="h-28 w-28 shrink-0 rounded-lg bg-white object-contain"
               />
             ) : (
-              <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-lg bg-muted">
+              <div className="flex h-28 w-28 shrink-0 items-center justify-center rounded-lg bg-muted">
                 <Gift className="h-7 w-7 text-muted-foreground" />
               </div>
             )}
             <div className="min-w-0 flex-1">
               <p className="font-medium line-clamp-2">{item.name}</p>
-              {item.price != null && (
-                <p className="text-sm">${Number(item.price).toFixed(2)}</p>
+              {(item.price != null || item.store) && (
+                <p className="text-sm">
+                  {[item.price != null && `$${Number(item.price).toFixed(2)}`, item.store]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+              )}
+              {item.description && (
+                <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
+                  {item.description}
+                </p>
               )}
               <p className="mt-0.5 truncate text-xs text-muted-foreground">
                 {item.registry.title} ·{" "}

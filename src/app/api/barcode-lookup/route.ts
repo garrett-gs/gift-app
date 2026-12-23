@@ -7,6 +7,7 @@ type Offer = {
   condition?: string;
   updated_t?: number;
   link?: string;
+  merchant?: string;
 };
 
 // The database's own "lowest recorded price" can be years old or plain wrong
@@ -66,13 +67,16 @@ export async function POST(request: Request) {
         if (upcData.items && upcData.items.length > 0) {
           const item = upcData.items[0];
           const offer = latestOffer(item.offers);
+          const seller: Offer | undefined = offer?.link ? offer : item.offers?.[0];
           return NextResponse.json({
             found: true,
             name: item.title || "",
             description: truncate(item.description || ""),
             ...offerPrices(offer),
             imageUrl: item.images?.[0] || "",
-            url: offer?.link || item.offers?.[0]?.link || "",
+            url: seller?.link || "",
+            // The link goes through the database, so it can't tell which store it is
+            store: seller?.link ? (seller.merchant || "").slice(0, 100) : "",
             source: "upcitemdb",
           });
         }

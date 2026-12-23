@@ -1,6 +1,7 @@
 import type { createClient } from "@/lib/supabase/server";
 import type { Person } from "@/lib/types";
 import { getPeople } from "@/lib/people";
+import { storeFromUrl } from "@/lib/store-name";
 import { getSeen } from "@/lib/seen";
 
 type Client = Awaited<ReturnType<typeof createClient>>;
@@ -12,6 +13,8 @@ export type NewItem = {
   name: string;
   price: number | null;
   image_url: string | null;
+  description: string | null;
+  store: string | null;
   created_at: string;
   registry: { title: string; slug: string };
   isNew: boolean;
@@ -50,7 +53,8 @@ export async function getWhatsNew(
     getPeople(supabase, [...new Set(registries.map((r) => r.owner_id))]),
     supabase
       .from("registry_items")
-      .select("id, name, price, image_url, created_at, registry_id")
+      // Not every setup has the "kind" column yet, and naming it would fail there
+      .select("*")
       .in("registry_id", registries.map((r) => r.id))
       .eq("is_archived", false)
       .gte("created_at", since.toISOString())
@@ -71,6 +75,9 @@ export async function getWhatsNew(
           name: item.name,
           price: item.price,
           image_url: item.image_url,
+          description: item.description,
+          // An idea's link is only an example, not where to buy it
+          store: item.store_name || (item.kind === "idea" ? null : storeFromUrl(item.url)),
           created_at: item.created_at,
           registry: { title: registry.title, slug: registry.slug },
           isNew: Date.parse(item.created_at) > seenUpTo(person.id),

@@ -6,6 +6,7 @@ import { Loader2, Check, Gift } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { OpenLink } from "@/components/items/open-link";
+import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -45,6 +46,8 @@ export function QuickAddItem({
   allowRequests = false,
 }: QuickAddItemProps) {
   const [name, setName] = useState(sharedTitle);
+  const [description, setDescription] = useState("");
+  const [onlineStore, setOnlineStore] = useState("");
   const [prices, setPrices] = useState(NO_PRICES);
   const [details, setDetails] = useState(() => parseNotes(""));
   const [storeSizes, setStoreSizes] = useState<string[]>([]);
@@ -69,7 +72,11 @@ export function QuickAddItem({
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function fetchFromUrl(productUrl: string) {
+  // What a barcode already told us (`known`) is kept over what the page says
+  async function fetchFromUrl(
+    productUrl: string,
+    known: { name?: string; description?: string; imageUrl?: string } = {}
+  ) {
     setFetching(true);
     setScrapeFailed(false);
     let gotSomething = false;
@@ -81,12 +88,16 @@ export function QuickAddItem({
       });
       if (res.ok) {
         const data = await res.json();
-        // Always overwrite with scraped data — this is the source of truth
-        if (data.title) { setName(data.title); gotSomething = true; }
+        // Otherwise overwrite with scraped data — this is the source of truth
+        if (data.title) { if (!known.name) setName(data.title); gotSomething = true; }
+        if (data.description) {
+          if (!known.description) setDescription(data.description);
+          gotSomething = true;
+        }
         if (data.price) { setPrices(toPrices(data.price, data.regularPrice)); gotSomething = true; }
         if (data.category) setCategory(data.category);
         if (data.availableSizes?.length > 0) setStoreSizes(data.availableSizes);
-        if (data.image) { setImageUrl(data.image); gotSomething = true; }
+        if (data.image) { if (!known.imageUrl) setImageUrl(data.image); gotSomething = true; }
       }
     } catch {
       // Silently fail — user can still fill in manually
@@ -119,6 +130,8 @@ export function QuickAddItem({
 
     const formData = new FormData();
     formData.set("name", name);
+    formData.set("description", description);
+    formData.set("storeName", onlineStore);
     const { price, regularPrice } = fromPrices(prices);
     formData.set("price", price);
     formData.set("regularPrice", regularPrice);
@@ -212,12 +225,16 @@ export function QuickAddItem({
         <BarcodeScanner
           onProductFound={(product) => {
             if (product.name) setName(product.name);
+            setDescription(product.description || "");
             if (product.price) setPrices(toPrices(product.price, product.regularPrice));
             if (product.imageUrl) setImageUrl(product.imageUrl);
             if (product.url) {
               setUrl(product.url);
-              // Pull the store page for the real price/photo when we have one
-              if (!product.price || !product.imageUrl) fetchFromUrl(product.url);
+              setOnlineStore(product.store || "");
+              // Pull the store page for whatever the barcode didn't have
+              if (!product.price || !product.imageUrl || !product.description) {
+                fetchFromUrl(product.url, product);
+              }
             }
           }}
         />
@@ -246,6 +263,7 @@ export function QuickAddItem({
           onImageUploaded={setImageUrl}
           onProductIdentified={(product) => {
             if (product.name && !name) setName(product.name);
+            if (product.description && !description) setDescription(product.description);
             if (product.price && !prices.sale && !prices.regular) {
               setPrices(toPrices(product.price, product.regularPrice));
             }
@@ -268,6 +286,18 @@ export function QuickAddItem({
         />
       </div>
 
+      <div className="space-y-1">
+        <Label htmlFor="quick-description">Description</Label>
+        <Textarea
+          id="quick-description"
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          placeholder="Color, style, any details..."
+          maxLength={1000}
+          rows={3}
+        />
+      </div>
+
       <PriceFields prices={prices} onChange={setPrices} />
 
       <div className="space-y-1">
@@ -280,7 +310,10 @@ export function QuickAddItem({
         <Label>Link</Label>
         <Input
           value={url}
-          onChange={(e) => setUrl(e.target.value)}
+          onChange={(e) => {
+            setUrl(e.target.value);
+            setOnlineStore("");
+          }}
           placeholder="Product URL"
         />
         <OpenLink url={url} />

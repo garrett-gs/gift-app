@@ -18,6 +18,8 @@ interface StorePickerProps {
   defaultStoreAddress?: string;
   defaultLat?: number | null;
   defaultLng?: number | null;
+  // Saved when no store is picked here
+  onlineStore?: string;
 }
 
 export function StorePicker({
@@ -25,6 +27,7 @@ export function StorePicker({
   defaultStoreAddress,
   defaultLat,
   defaultLng,
+  onlineStore = "",
 }: StorePickerProps) {
   const [stores, setStores] = useState<Store[]>([]);
   const [loading, setLoading] = useState(false);
@@ -105,7 +108,7 @@ export function StorePicker({
   // Sent with the form, so these have to be rendered in every state
   const hiddenInputs = (
     <>
-      <input type="hidden" name="storeName" value={manualName} />
+      <input type="hidden" name="storeName" value={manualName || onlineStore} />
       <input type="hidden" name="storeAddress" value={manualAddress} />
       <input type="hidden" name="storeLat" value={selectedStore?.lat || ""} />
       <input type="hidden" name="storeLng" value={selectedStore?.lng || ""} />

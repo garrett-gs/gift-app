@@ -30,17 +30,19 @@ export function ItemGrid({
     <>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((item) => (
-          <ItemCard
-            key={item.id}
-            item={item}
-            registrySlug={registrySlug}
-            isOwner={isOwner}
-            isSubscriber={isSubscriber}
-            currentUserId={currentUserId}
-            purchases={purchases}
-            purchaserProfiles={purchaserProfiles}
-            onTap={isOwner ? setEditingItem : undefined}
-          />
+          // What's New links straight to an item
+          <div key={item.id} id={`item-${item.id}`} className="min-w-0 scroll-mt-24 *:h-full">
+            <ItemCard
+              item={item}
+              registrySlug={registrySlug}
+              isOwner={isOwner}
+              isSubscriber={isSubscriber}
+              currentUserId={currentUserId}
+              purchases={purchases}
+              purchaserProfiles={purchaserProfiles}
+              onTap={isOwner ? setEditingItem : undefined}
+            />
+          </div>
         ))}
       </div>
 

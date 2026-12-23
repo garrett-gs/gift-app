@@ -1,48 +1,20 @@
 "use client";
 
 import { useState } from "react";
-import { Check, CreditCard, ExternalLink, Lightbulb, MapPin, GiftIcon, Loader2, ShoppingBag } from "lucide-react";
+import { Check, CreditCard, ExternalLink, Lightbulb, MapPin, GiftIcon, Loader2, ShoppingBag, Store } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { WantMeter } from "@/components/items/want-meter";
 import { useWantLevel } from "@/components/items/use-want-level";
 import { PurchaseButton } from "@/components/items/purchase-button";
-import { IdeaPhotos } from "@/components/items/idea-photos";
+import { ItemPhotos } from "@/components/items/item-photos";
+import { PhotoViewer } from "@/components/items/photo-viewer";
 import { PurchaseBands } from "@/components/items/purchase-band";
 import { SubscribeButton } from "@/components/invitations/subscribe-button";
 import { markReceived } from "@/actions/items";
 import { boughtCount, buyerNames, purchaseTime } from "@/lib/purchase-status";
+import { isInfoPage, storeFromUrl } from "@/lib/store-name";
 import { timeAgo } from "@/lib/time-ago";
 import type { RegistryItem, Purchase, Person } from "@/lib/types";
-
-const STORE_NAMES: Record<string, string> = {
-  amazon: "Amazon",
-  target: "Target",
-  walmart: "Walmart",
-  bestbuy: "Best Buy",
-  rei: "REI",
-  scheels: "Scheels",
-  costco: "Costco",
-  homedepot: "Home Depot",
-  lowes: "Lowe's",
-  kohls: "Kohl's",
-  nordstrom: "Nordstrom",
-  etsy: "Etsy",
-  wayfair: "Wayfair",
-  dickssportinggoods: "Dick's",
-  macys: "Macy's",
-};
-
-// "https://www.scheels.com/p/..." -> "Scheels"
-function storeName(url: string): string | null {
-  try {
-    const host = new URL(url).hostname.replace(/^(www|m|smile)\./, "");
-    const base = host.split(".")[0];
-    if (STORE_NAMES[base]) return STORE_NAMES[base];
-    return base ? base.charAt(0).toUpperCase() + base.slice(1) : null;
-  } catch {
-    return null;
-  }
-}
 
 interface ItemCardProps {
   item: RegistryItem;
@@ -67,10 +39,18 @@ export function ItemCard({
 }: ItemCardProps) {
   const [receiving, setReceiving] = useState(false);
   const [received, setReceived] = useState(false);
+  const [viewing, setViewing] = useState<string | null>(null);
+  const [showAll, setShowAll] = useState(false);
   const want = useWantLevel(item.id, registrySlug, item.priority);
   const isIdea = item.kind === "idea";
   const isGiftCard = item.kind === "gift_card";
   const ideaImages = isIdea ? item.image_urls || [] : [];
+  const photos = ideaImages.length > 0 ? ideaImages : item.image_url ? [item.image_url] : [];
+  const infoLink = !!item.url && isInfoPage(item.url);
+  // A scanned item's link doesn't tell the store, so its seller is saved as the store name
+  const seller = item.url && !infoLink && !item.store_address ? item.store_name : null;
+  const linkStore = isIdea ? null : storeFromUrl(item.url) || seller;
+  const longDescription = !isIdea && !isGiftCard && (item.description?.length ?? 0) > 120;
   const itemPurchases = purchases.filter((p) => p.item_id === item.id);
   const totalPurchased = boughtCount(item, purchases);
   const fullyPurchased = totalPurchased >= item.quantity_desired;
@@ -101,16 +81,28 @@ export function ItemCard({
   if (seesPurchases && fullyPurchased) {
     const bought = itemPurchases.filter((p) => p.is_purchased);
     const latest = bought.map(purchaseTime).sort().pop();
-    const thumb = item.image_url || ideaImages[0];
+    const thumb = photos[0];
     return (
       <div className="flex overflow-hidden rounded-lg border bg-card">
         <div className="relative w-24 shrink-0 bg-muted">
           {thumb ? (
-            <img src={thumb} alt="" className="absolute inset-0 h-full w-full object-cover" />
+            <button
+              type="button"
+              onClick={() => setViewing(thumb)}
+              aria-label={`See the whole picture of ${item.name}`}
+              className="absolute inset-0"
+            >
+              <img
+                src={thumb}
+                alt=""
+                referrerPolicy="no-referrer"
+                className="h-full w-full object-cover"
+              />
+            </button>
           ) : (
             <GiftIcon className="absolute left-1/2 top-[38%] h-7 w-7 -translate-x-1/2 -translate-y-1/2 text-muted-foreground" />
           )}
-          <span className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-1 bg-green-700 py-1 text-xs font-extrabold tracking-wide text-white">
+          <span className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-center gap-1 bg-green-700 py-1 text-xs font-extrabold tracking-wide text-white">
             <Check className="h-3.5 w-3.5" strokeWidth={3} />
             BOUGHT
           </span>
@@ -137,6 +129,7 @@ export function ItemCard({
             />
           )}
         </div>
+        <PhotoViewer src={viewing} name={item.name} onClose={() => setViewing(null)} />
       </div>
     );
   }
@@ -150,30 +143,7 @@ export function ItemCard({
       role={onTap ? "button" : undefined}
       tabIndex={onTap ? 0 : undefined}
     >
-      {ideaImages.length > 0 && <IdeaPhotos images={ideaImages} name={item.name} />}
-      {item.image_url && ideaImages.length === 0 && (
-        item.url && !isOwner ? (
-          <a
-            href={item.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={(e) => e.stopPropagation()}
-            aria-label={`View ${item.name} online`}
-          >
-            <img
-              src={item.image_url}
-              alt={item.name}
-              className="h-40 w-full object-cover"
-            />
-          </a>
-        ) : (
-          <img
-            src={item.image_url}
-            alt={item.name}
-            className="h-40 w-full object-cover"
-          />
-        )
-      )}
+      {(photos.length > 0 || !(isIdea || isGiftCard)) && <ItemPhotos images={photos} name={item.name} />}
       {seesPurchases && (
         <PurchaseBands
           purchases={itemPurchases}
@@ -194,10 +164,50 @@ export function ItemCard({
           )}
         </div>
 
+        {/* Where it's sold, and the actual store when they picked one */}
+        {linkStore && (
+          <p className="mt-1.5 flex items-center gap-1.5 text-sm font-medium">
+            <Store className="h-4 w-4 shrink-0 text-muted-foreground" />
+            Sold at {linkStore}
+          </p>
+        )}
+        {item.store_name && (item.store_address || item.store_name !== linkStore) && (
+          <p className="mt-1.5 flex items-start gap-1.5 text-sm font-medium">
+            <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+            <span className="min-w-0">
+              {item.store_name}
+              {item.store_address && (
+                <span className="font-normal text-muted-foreground"> — {item.store_address}</span>
+              )}
+            </span>
+          </p>
+        )}
+        {!linkStore && !item.store_name && !isIdea && !isGiftCard && (
+          <p className="mt-1.5 flex items-center gap-1.5 text-sm text-muted-foreground">
+            <Store className="h-4 w-4 shrink-0" />
+            {isOwner ? "No store yet. Tap to add one" : "Store not listed"}
+          </p>
+        )}
+
         {item.description && (
-          <p className={`mt-2 text-sm text-muted-foreground ${isIdea || isGiftCard ? "whitespace-pre-line" : "line-clamp-2"}`}>
+          <p className={`mt-2 text-sm text-muted-foreground ${isIdea || isGiftCard ? "whitespace-pre-line" : longDescription && !showAll ? "line-clamp-3" : ""}`}>
             {item.description}
           </p>
+        )}
+        {longDescription && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setShowAll(!showAll);
+            }}
+            className="py-1.5 text-sm font-medium text-primary"
+          >
+            {showAll ? "Show less" : "Read more"}
+          </button>
+        )}
+        {!item.description && isOwner && !isIdea && !isGiftCard && (
+          <p className="mt-2 text-sm text-muted-foreground">No description yet. Tap to add one</p>
         )}
 
         <div className="mt-3 flex items-center gap-3">
@@ -235,13 +245,6 @@ export function ItemCard({
           {want.error && <p className="mt-1 text-xs text-destructive">{want.error}</p>}
         </div>
 
-        {item.store_name && (
-          <p className="mt-2 flex items-center gap-1 text-xs text-muted-foreground">
-            <MapPin className="h-3 w-3 shrink-0" />
-            {item.store_name}{item.store_address ? ` — ${item.store_address}` : ""}
-          </p>
-        )}
-
         {item.notes && (
           <p className="mt-2 text-xs text-muted-foreground italic">
             {item.notes}
@@ -261,12 +264,12 @@ export function ItemCard({
                   : "border text-primary hover:bg-muted"
               }`}
             >
-              {!isOwner ? <ShoppingBag className="h-4 w-4" /> : <ExternalLink className="h-4 w-4" />}
+              {!isOwner && !infoLink ? <ShoppingBag className="h-4 w-4" /> : <ExternalLink className="h-4 w-4" />}
               {(() => {
                 if (isIdea) return "See an example";
-                const store = storeName(item.url);
-                if (!isOwner) return store ? `Buy at ${store}` : "Buy online";
-                return store ? `View at ${store}` : "View product";
+                if (infoLink) return "See product info";
+                if (!isOwner) return linkStore ? `Buy at ${linkStore}` : "Buy online";
+                return linkStore ? `View at ${linkStore}` : "View product";
               })()}
             </a>
           </div>
