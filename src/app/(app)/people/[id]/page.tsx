@@ -1,11 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Gift, Calendar, Cake, Heart, ThumbsDown, ChevronRight, ArrowLeft } from "lucide-react";
+import { Cake, Heart, ThumbsDown, ArrowLeft } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getPeople } from "@/lib/people";
-import { getFavoriteIds, getFavoritePeopleIds } from "@/lib/favorites";
+import { getFavoritePeopleIds } from "@/lib/favorites";
 import { FavoriteButton } from "@/components/registry/favorite-button";
-import { setFavorite, setFavoritePerson } from "@/actions/favorites";
+import { setFavoritePerson } from "@/actions/favorites";
+import { getWhatsNew } from "@/lib/whats-new";
+import { getBoughtNews } from "@/lib/bought-news";
+import { PersonRegistries } from "@/components/registry/person-registries";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -68,9 +71,6 @@ export default async function PersonProfilePage({ params }: Props) {
     .select("registry_id")
     .eq("subscriber_id", user!.id);
 
-  const favoriteIds =
-    user!.id === id ? null : await getFavoriteIds(supabase, user!.id);
-
   const favoritePeopleIds =
     user!.id === id ? null : await getFavoritePeopleIds(supabase, user!.id);
 
@@ -78,9 +78,25 @@ export default async function PersonProfilePage({ params }: Props) {
     (mySubscriptions || []).map((s) => s.registry_id)
   );
 
+  // Bought news never covers the user's own registries
+  const [[update], boughtNews] = await Promise.all([
+    getWhatsNew(supabase, user!.id, id),
+    getBoughtNews(supabase, user!.id, id),
+  ]);
+  const newItems = (update?.items || []).filter((i) => i.isNew);
+  const boughtEvents = boughtNews.get(id)?.events || [];
+  const newBought = boughtEvents.filter((e) => e.isNew);
+
   const theirRegistries = (allRegistries || []).map((r) => ({
-    ...r,
+    id: r.id,
+    title: r.title,
+    slug: r.slug,
+    description: r.description,
+    occasion: OCCASION_TYPES.find((o) => o.value === r.occasion)?.label || null,
+    date: r.occasion_date ? new Date(r.occasion_date).toLocaleDateString() : null,
     isFollowing: subscribedIds.has(r.id),
+    newCount: newItems.filter((i) => i.registry.id === r.id).length,
+    boughtCount: newBought.filter((e) => e.registry.id === r.id).length,
   }));
 
   const isFollowingAny = theirRegistries.some((r) => r.isFollowing);
@@ -104,154 +120,112 @@ export default async function PersonProfilePage({ params }: Props) {
     ? getUpcomingBirthday(profile.birthday)
     : null;
 
+  const firstName = profile.display_name.split(" ")[0];
+  const hasAbout = profile.bio || birthdayDisplay || profile.interests || profile.dislikes;
+
   return (
     <div className="mx-auto max-w-3xl">
-      {/* Back link */}
       <Link
-        href="/subscriptions"
+        href="/dashboard"
         className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft className="h-4 w-4" />
-        My People
+        Home
       </Link>
 
-      {/* Profile Card */}
-      <Card className="relative overflow-hidden">
+      <div className="flex items-center gap-4">
+        <Avatar className="h-20 w-20 border-2 shadow-sm">
+          {profile.avatar_url && <AvatarImage src={profile.avatar_url} alt="" />}
+          <AvatarFallback className="text-2xl">{initials}</AvatarFallback>
+        </Avatar>
+        <div className="min-w-0 flex-1">
+          <h1 className="text-xl font-bold leading-tight">{profile.display_name}</h1>
+          {upcomingBday && (
+            <Badge className="mt-1 bg-pink-100 text-pink-700 hover:bg-pink-100">
+              <Cake className="h-3 w-3" />
+              {upcomingBday}
+            </Badge>
+          )}
+        </div>
         {favoritePeopleIds && isFollowingAny && (
           <FavoriteButton
             label={profile.display_name}
             save={setFavoritePerson.bind(null, id)}
             initialFavorite={favoritePeopleIds.includes(id)}
-            className="absolute right-3 top-3 z-10"
           />
         )}
-        <CardContent className="p-6">
-          <div className="flex flex-col items-center text-center sm:flex-row sm:items-start sm:text-left sm:gap-5">
-            <Avatar className="h-32 w-32 border-4 shadow-md sm:h-36 sm:w-36">
-              {profile.avatar_url && (
-                <AvatarImage src={profile.avatar_url} alt={profile.display_name} />
-              )}
-              <AvatarFallback className="text-4xl">{initials}</AvatarFallback>
-            </Avatar>
-            <div className="mt-4 min-w-0 flex-1 sm:mt-0">
-              <div className="flex items-center justify-between gap-3">
-                <h1 className="text-xl font-bold">{profile.display_name}</h1>
-                <FollowAllButton
-                  registryIds={theirRegistries.filter((r) => !r.isFollowing).map((r) => r.id)}
-                  alreadyFollowingAll={allFollowed}
-                />
-              </div>
+      </div>
 
-              {profile.bio && (
-                <p className="mt-2 text-sm text-muted-foreground">
-                  {profile.bio}
-                </p>
-              )}
-
-              {/* Birthday */}
-              {birthdayDisplay && (
-                <div className="mt-3 flex items-center gap-2">
-                  <span className="flex items-center gap-1 text-sm text-muted-foreground">
-                    <Cake className="h-4 w-4" />
-                    Birthday: {birthdayDisplay}
-                  </span>
-                  {upcomingBday && (
-                    <Badge className="bg-pink-100 text-pink-700 hover:bg-pink-100">
-                      {upcomingBday}
-                    </Badge>
-                  )}
-                </div>
-              )}
-
-              {/* Interests */}
-              {profile.interests && (
-                <div className="mt-3">
-                  <p className="flex items-center gap-1 text-sm">
-                    <Heart className="h-4 w-4 text-pink-500 shrink-0" />
-                    <span className="font-medium">Loves:</span>{" "}
-                    <span className="text-muted-foreground">{profile.interests}</span>
-                  </p>
-                </div>
-              )}
-
-              {/* Dislikes */}
-              {profile.dislikes && (
-                <div className="mt-2">
-                  <p className="flex items-center gap-1 text-sm">
-                    <ThumbsDown className="h-4 w-4 text-muted-foreground shrink-0" />
-                    <span className="font-medium">Dislikes:</span>{" "}
-                    <span className="text-muted-foreground">{profile.dislikes}</span>
-                  </p>
-                </div>
-              )}
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Their Registries */}
-      <div className="mt-8">
-        <h2 className="text-lg font-semibold">
-          {profile.display_name.split(" ")[0]}&apos;s Registries
-        </h2>
-        <div className="mt-4 space-y-2">
-          {theirRegistries.length > 0 ? (
-            theirRegistries.map((reg) => {
-              const occasionLabel = OCCASION_TYPES.find(
-                (o) => o.value === reg.occasion
-              )?.label;
-
-              return (
-                <div
-                  key={reg.id}
-                  className="flex items-center rounded-xl border bg-card transition-colors hover:bg-muted/50"
-                >
-                  <Link
-                    href={`/registries/${reg.slug}`}
-                    className="flex min-w-0 flex-1 items-center gap-4 p-4"
-                  >
-                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
-                      <Gift className="h-5 w-5 text-primary" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="font-medium">{reg.title}</p>
-                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                        {occasionLabel && <span>{occasionLabel}</span>}
-                        {reg.occasion_date && (
-                          <span className="flex items-center gap-1">
-                            <Calendar className="h-3 w-3" />
-                            {new Date(reg.occasion_date).toLocaleDateString()}
-                          </span>
-                        )}
-                      </div>
-                      {reg.description && (
-                        <p className="mt-1 text-xs text-muted-foreground line-clamp-1">
-                          {reg.description}
-                        </p>
-                      )}
-                    </div>
-                    {reg.isFollowing && (
-                      <span className="text-xs text-green-600 font-medium shrink-0">Following</span>
-                    )}
-                  </Link>
-                  {favoriteIds && (
-                    <FavoriteButton
-                      label={reg.title}
-                      save={setFavorite.bind(null, reg.id)}
-                      initialFavorite={favoriteIds.includes(reg.id)}
-                      className="pr-2"
-                    />
-                  )}
-                </div>
-              );
-            })
-          ) : (
-            <p className="text-sm text-muted-foreground py-8 text-center">
-              No registries shared with you yet.
-            </p>
+      {/* Registries come first: they're why people open this page */}
+      <section className="mt-6">
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <h2 className="text-lg font-semibold">{firstName}&apos;s Registries</h2>
+          {!allFollowed && (
+            <FollowAllButton
+              registryIds={theirRegistries.filter((r) => !r.isFollowing).map((r) => r.id)}
+              alreadyFollowingAll={allFollowed}
+            />
           )}
         </div>
-      </div>
+        {theirRegistries.length > 0 ? (
+          <PersonRegistries
+            key={id}
+            personId={id}
+            registries={theirRegistries}
+            newestItem={Math.max(0, ...newItems.map((i) => Date.parse(i.created_at)))}
+            newestBought={Math.max(0, ...newBought.map((e) => Date.parse(e.at)))}
+          />
+        ) : (
+          <p className="py-8 text-center text-sm text-muted-foreground">
+            No registries shared with you yet.
+          </p>
+        )}
+        {(!!update?.items.length || boughtEvents.length > 0) && (
+          <p className="mt-2 flex flex-wrap gap-x-5 text-sm text-muted-foreground">
+            {!!update?.items.length && (
+              <Link href={`/people/${id}/new`} className="py-2 underline underline-offset-4">
+                Recently added
+              </Link>
+            )}
+            {boughtEvents.length > 0 && (
+              <Link href={`/people/${id}/bought`} className="py-2 underline underline-offset-4">
+                Who bought what
+              </Link>
+            )}
+          </p>
+        )}
+      </section>
+
+      {hasAbout && (
+        <Card className="mt-6">
+          <CardContent className="space-y-3 text-sm text-muted-foreground">
+            <h2 className="text-base font-semibold text-foreground">About {firstName}</h2>
+            {profile.bio && <p>{profile.bio}</p>}
+            {birthdayDisplay && (
+              <p className="flex items-center gap-1.5">
+                <Cake className="h-4 w-4 shrink-0" />
+                Birthday: {birthdayDisplay}
+              </p>
+            )}
+            {profile.interests && (
+              <p className="flex gap-1.5">
+                <Heart className="mt-0.5 h-4 w-4 shrink-0 text-pink-500" />
+                <span>
+                  <span className="font-medium text-foreground">Loves:</span> {profile.interests}
+                </span>
+              </p>
+            )}
+            {profile.dislikes && (
+              <p className="flex gap-1.5">
+                <ThumbsDown className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>
+                  <span className="font-medium text-foreground">Dislikes:</span> {profile.dislikes}
+                </span>
+              </p>
+            )}
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

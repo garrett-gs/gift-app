@@ -2,6 +2,9 @@ import Link from "next/link";
 import { Heart, Cake, UserPlus, Search } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getPeople } from "@/lib/people";
+import { getFavoritePeopleIds } from "@/lib/favorites";
+import { FavoriteButton } from "@/components/registry/favorite-button";
+import { setFavoritePerson } from "@/actions/favorites";
 import { EmptyState } from "@/components/shared/empty-state";
 import { NearbyAlert } from "@/components/shared/nearby-alert";
 import type { Metadata } from "next";
@@ -111,8 +114,13 @@ export default async function MyPeoplePage() {
 
   const people = [...peopleMap.values()];
 
-  // Sort: people with upcoming birthdays first
+  const favoriteIds = await getFavoritePeopleIds(supabase, user!.id);
+  const isFavorite = (id: string) => !!favoriteIds?.includes(id);
+
+  // Sort: favorites first, then people with upcoming birthdays
   people.sort((a, b) => {
+    const byFavorite = Number(isFavorite(b.profile.id)) - Number(isFavorite(a.profile.id));
+    if (byFavorite) return byFavorite;
     const aBday = a.profile.birthday ? getUpcomingBirthday(a.profile.birthday) : null;
     const bBday = b.profile.birthday ? getUpcomingBirthday(b.profile.birthday) : null;
     if (aBday && !bBday) return -1;
@@ -210,49 +218,61 @@ export default async function MyPeoplePage() {
                 : null;
 
               return (
-                <Link
+                <div
                   key={profile.id}
-                  href={`/people/${profile.id}`}
-                  className="flex items-center gap-4 rounded-xl border bg-card p-4 transition-colors hover:bg-muted/50 active:bg-muted"
+                  className="flex items-center rounded-xl border bg-card transition-colors hover:bg-muted/50"
                 >
-                  {profile.avatar_url ? (
-                    <img
-                      src={profile.avatar_url}
-                      alt={profile.display_name}
-                      className="h-16 w-16 rounded-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 text-xl font-bold text-primary">
-                      {profile.display_name?.[0]?.toUpperCase() || "?"}
-                    </div>
-                  )}
-                  <div className="flex-1 min-w-0">
-                    <h2 className="font-semibold text-lg truncate">
-                      {profile.display_name}
-                    </h2>
-                    {profile.bio && (
-                      <p className="text-sm text-muted-foreground line-clamp-1">
-                        {profile.bio}
-                      </p>
+                  <Link
+                    href={`/people/${profile.id}`}
+                    className="flex min-w-0 flex-1 items-center gap-4 p-4"
+                  >
+                    {profile.avatar_url ? (
+                      <img
+                        src={profile.avatar_url}
+                        alt={profile.display_name}
+                        className="h-16 w-16 rounded-full object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 text-xl font-bold text-primary">
+                        {profile.display_name?.[0]?.toUpperCase() || "?"}
+                      </div>
                     )}
-                    <div className="flex flex-wrap items-center gap-3 mt-1">
-                      {birthdayDate && (
-                        <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                          <Cake className="h-3 w-3" />
-                          {birthdayDate}
-                        </span>
+                    <div className="flex-1 min-w-0">
+                      <h2 className="font-semibold text-lg truncate">
+                        {profile.display_name}
+                      </h2>
+                      {profile.bio && (
+                        <p className="text-sm text-muted-foreground line-clamp-1">
+                          {profile.bio}
+                        </p>
                       )}
-                      {upcomingBday && (
-                        <span className="inline-flex items-center rounded-full bg-pink-100 px-2 py-0.5 text-xs font-medium text-pink-700">
-                          {upcomingBday}
+                      <div className="flex flex-wrap items-center gap-3 mt-1">
+                        {birthdayDate && (
+                          <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                            <Cake className="h-3 w-3" />
+                            {birthdayDate}
+                          </span>
+                        )}
+                        {upcomingBday && (
+                          <span className="inline-flex items-center rounded-full bg-pink-100 px-2 py-0.5 text-xs font-medium text-pink-700">
+                            {upcomingBday}
+                          </span>
+                        )}
+                        <span className="text-xs text-muted-foreground">
+                          {registries.length} {registries.length === 1 ? "registry" : "registries"}
                         </span>
-                      )}
-                      <span className="text-xs text-muted-foreground">
-                        {registries.length} {registries.length === 1 ? "registry" : "registries"}
-                      </span>
+                      </div>
                     </div>
-                  </div>
-                </Link>
+                  </Link>
+                  {favoriteIds && profile.id !== user!.id && (
+                    <FavoriteButton
+                      label={profile.display_name}
+                      save={setFavoritePerson.bind(null, profile.id)}
+                      initialFavorite={isFavorite(profile.id)}
+                      className="pr-2"
+                    />
+                  )}
+                </div>
               );
             })}
           </div>

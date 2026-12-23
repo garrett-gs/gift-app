@@ -10,7 +10,7 @@ export type BoughtEvent = {
   id: string;
   itemName: string;
   imageUrl: string | null;
-  registry: { title: string; slug: string };
+  registry: { id: string; title: string; slug: string };
   buyer: Person | null;
   mine: boolean;
   bought: boolean; // false = planning to buy
@@ -96,7 +96,7 @@ export async function getBoughtNews(
         id: p.id,
         itemName: item.name,
         imageUrl: item.image_url,
-        registry: { title: registry.title, slug: registry.slug },
+        registry: { id: registry.id, title: registry.title, slug: registry.slug },
         buyer: buyerById.get(p.purchaser_id) || null,
         mine,
         bought: p.is_purchased,

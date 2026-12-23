@@ -16,7 +16,7 @@ export type NewItem = {
   description: string | null;
   store: string | null;
   created_at: string;
-  registry: { title: string; slug: string };
+  registry: { id: string; title: string; slug: string };
   isNew: boolean;
 };
 
@@ -79,7 +79,7 @@ export async function getWhatsNew(
           // An idea's link is only an example, not where to buy it
           store: item.store_name || (item.kind === "idea" ? null : storeFromUrl(item.url)),
           created_at: item.created_at,
-          registry: { title: registry.title, slug: registry.slug },
+          registry: { id: registry.id, title: registry.title, slug: registry.slug },
           isNew: Date.parse(item.created_at) > seenUpTo(person.id),
         },
       ];
